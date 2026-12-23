@@ -1,0 +1,15 @@
+[package]
+name = "ogc-sd"
+description = "SD card drivers for the GameCube and Wii"
+version.workspace = true
+edition.workspace = true
+license = "BSD-3-Clause AND Zlib"
+repository.workspace = true
+
+[features]
+# Adds the card slot of the Wii. Without it the crate targets the GameCube.
+wii = ["ogc/wii"]
+
+[dependencies]
+bitflags.workspace = true
+ogc.workspace = true

@@ -96,6 +96,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ogc-sd"
+version = "0.1.0"
+dependencies = [
+ "bitflags",
+ "ogc",
+]
+
+[[package]]
 name = "ogc-smb"
 version = "0.1.0"
 dependencies = [

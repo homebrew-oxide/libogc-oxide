@@ -10,6 +10,7 @@ members = [
     "crates/ogc-hw",
     "crates/ogc-iso9660",
     "crates/ogc-lwip",
+    "crates/ogc-sd",
     "crates/ogc-smb",
     "crates/ogc-tpl",
     "crates/ogc-wiiuse",
