@@ -23,16 +23,17 @@ const PRIORITY: Priority = Priority::new(0x20);
 struct Shared {
     wpad: Mutex<Wpad<Controller>>,
     is_stopping: AtomicBool,
+    thread: Mutex<Option<JoinHandle<()>>>,
 }
+
+/// The pads that a reset has to turn off.
+static RUNNING: Mutex<Option<Arc<Shared>>> = Mutex::new(None);
 
 /// The pads of the console, which a thread takes care of. The sensor bar is on
 /// meanwhile.
 ///
-/// Dropping the value turns all pads off.
-pub struct Pads {
-    shared: Arc<Shared>,
-    thread: Option<JoinHandle<()>>,
-}
+/// Dropping the value turns all pads off, and so does the end of the program.
+pub struct Pads(Arc<Shared>);
 
 impl Pads {
     /// Reads the system settings and starts the Bluetooth controller.
@@ -48,6 +49,7 @@ impl Pads {
         let shared = Arc::new(Shared {
             wpad: Mutex::new(Wpad::new(controller, settings)?),
             is_stopping: AtomicBool::new(false),
+            thread: Mutex::new(None),
         });
         system::set_sensor_bar(true);
         // Guests do not survive a crash.
@@ -56,35 +58,49 @@ impl Pads {
             let shared = shared.clone();
             move || run(&shared, &receiver)
         });
-        Ok(Pads {
-            shared,
-            thread: Some(thread),
-        })
+        *shared.thread.lock() = Some(thread);
+        *RUNNING.lock() = Some(shared.clone());
+        system::on_reset(127, on_reset);
+        Ok(Pads(shared))
     }
 
     /// Access to the pads. They stand still until the guard is dropped.
     pub fn lock(&self) -> MutexGuard<'_, Wpad<Controller>> {
-        self.shared.wpad.lock()
+        self.0.wpad.lock()
     }
 
     /// Turns all pads off and saves the guests for the next program.
-    pub fn shut_down(mut self) -> Result<(), Error> {
+    pub fn shut_down(self) -> Result<(), Error> {
         self.stop()
     }
 
-    fn stop(&mut self) -> Result<(), Error> {
-        let Some(thread) = self.thread.take() else {
+    fn stop(&self) -> Result<(), Error> {
+        system::remove_reset_function(on_reset);
+        RUNNING.lock().take();
+        self.0.stop()
+    }
+}
+
+impl Drop for Pads {
+    fn drop(&mut self) {
+        let _ = self.stop();
+    }
+}
+
+impl Shared {
+    fn stop(&self) -> Result<(), Error> {
+        let Some(thread) = self.thread.lock().take() else {
             return Ok(());
         };
-        let guests = self.lock().shut_down();
+        let guests = self.wpad.lock().shut_down();
         let start = time::ticks();
         while guests.is_ok() && time::between(start, time::ticks()) < RESET_TIMEOUT {
-            if self.lock().poll_event() == Some(PadEvent::ShutDown) {
+            if self.wpad.lock().poll_event() == Some(PadEvent::ShutDown) {
                 break;
             }
             thread::sleep(Duration::from_millis(1));
         }
-        self.shared.is_stopping.store(true, Ordering::Relaxed);
+        self.is_stopping.store(true, Ordering::Relaxed);
         thread.join();
         system::set_sensor_bar(false);
         conf::set_pad_guests(&guests?)
@@ -93,10 +109,23 @@ impl Pads {
     }
 }
 
-impl Drop for Pads {
-    fn drop(&mut self) {
-        let _ = self.stop();
+fn on_reset(last: bool) -> bool {
+    if last {
+        return true;
     }
+    let Some(shared) = RUNNING.lock().take() else {
+        return true;
+    };
+    // The program may end while it holds the guard itself.
+    let start = time::ticks();
+    while shared.wpad.try_lock().is_none() {
+        if time::between(start, time::ticks()) >= RESET_TIMEOUT {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+    let _ = shared.stop();
+    true
 }
 
 fn read_settings(patch: Option<(Vec<u8>, Vec<u8>)>) -> ipc::Result<Settings> {
@@ -139,5 +168,15 @@ fn run(shared: &Shared, receiver: &Receiver) {
         if let Some(devices) = devices {
             let _ = conf::set_pad_devices(&devices).and_then(|()| conf::save());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_reset_without_pads_does_not_wait() {
+        assert!(on_reset(false) && on_reset(true));
     }
 }
