@@ -19,6 +19,8 @@ pub mod color;
 pub mod console;
 mod font;
 pub mod ipc;
+pub mod nand;
+pub mod net;
 pub mod pad;
 pub mod rom_font;
 pub mod sched;

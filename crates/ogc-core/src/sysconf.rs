@@ -155,9 +155,16 @@ impl SysConf {
         self.array(name).map(u32::from_be_bytes)
     }
 
-    /// Byte of the shutdown setting: the mode, then the light.
-    pub fn idle(&self) -> Result<[u8; 2], Error> {
-        self.array("IPL.IDL")
+    /// What the power button does.
+    #[doc(alias = "CONF_GetShutdownMode")]
+    pub fn shutdown_mode(&self) -> Result<ShutdownMode, Error> {
+        ShutdownMode::from_byte(self.array::<2>("IPL.IDL")?[0])
+    }
+
+    /// Light while the console is idle.
+    #[doc(alias = "CONF_GetIdleLedMode")]
+    pub fn idle_led_mode(&self) -> Result<LedMode, Error> {
+        LedMode::from_byte(self.array::<2>("IPL.IDL")?[1])
     }
 
     /// Name of the console.
@@ -370,6 +377,106 @@ impl PadGuests {
     }
 }
 
+macro_rules! modes {
+    ($(#[$meta:meta])* $name:ident { $($(#[$vmeta:meta])* $variant:ident = $code:literal),* $(,)? }) => {
+        $(#[$meta])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        #[repr(u8)]
+        pub enum $name { $($(#[$vmeta])* $variant = $code),* }
+
+        impl $name {
+            /// Decodes the byte in the file.
+            pub fn from_byte(byte: u8) -> Result<$name, Error> {
+                Ok(match byte {
+                    $($code => $name::$variant,)*
+                    _ => return Err(Error::BadValue),
+                })
+            }
+        }
+    };
+}
+
+modes! {
+    /// What the power button does.
+    ShutdownMode {
+        #[doc(alias = "CONF_SHUTDOWN_STANDBY")]
+        Standby = 0,
+        /// The console keeps its network connection.
+        #[doc(alias = "CONF_SHUTDOWN_IDLE")]
+        Idle = 1,
+    }
+}
+
+modes! {
+    /// Light around the disc slot.
+    LedMode {
+        #[doc(alias = "CONF_LED_OFF")]
+        Off = 0,
+        #[doc(alias = "CONF_LED_DIM")]
+        Dim = 1,
+        #[doc(alias = "CONF_LED_BRIGHT")]
+        Bright = 2,
+    }
+}
+
+modes! {
+    /// Sound output.
+    SoundMode {
+        #[doc(alias = "CONF_SOUND_MONO")]
+        Mono = 0,
+        #[doc(alias = "CONF_SOUND_STEREO")]
+        Stereo = 1,
+        #[doc(alias = "CONF_SOUND_SURROUND")]
+        Surround = 2,
+    }
+}
+
+modes! {
+    /// Language of the menu.
+    Language {
+        #[doc(alias = "CONF_LANG_JAPANESE")]
+        Japanese = 0,
+        #[doc(alias = "CONF_LANG_ENGLISH")]
+        English = 1,
+        #[doc(alias = "CONF_LANG_GERMAN")]
+        German = 2,
+        #[doc(alias = "CONF_LANG_FRENCH")]
+        French = 3,
+        #[doc(alias = "CONF_LANG_SPANISH")]
+        Spanish = 4,
+        #[doc(alias = "CONF_LANG_ITALIAN")]
+        Italian = 5,
+        #[doc(alias = "CONF_LANG_DUTCH")]
+        Dutch = 6,
+        #[doc(alias = "CONF_LANG_SIMP_CHINESE")]
+        SimplifiedChinese = 7,
+        #[doc(alias = "CONF_LANG_TRAD_CHINESE")]
+        TraditionalChinese = 8,
+        #[doc(alias = "CONF_LANG_KOREAN")]
+        Korean = 9,
+    }
+}
+
+modes! {
+    /// Shape of the television.
+    AspectRatio {
+        #[doc(alias = "CONF_ASPECT_4_3")]
+        Normal = 0,
+        #[doc(alias = "CONF_ASPECT_16_9")]
+        Wide = 1,
+    }
+}
+
+modes! {
+    /// Where the sensor bar is.
+    SensorBar {
+        #[doc(alias = "CONF_SENSORBAR_BOTTOM")]
+        Bottom = 0,
+        #[doc(alias = "CONF_SENSORBAR_TOP")]
+        Top = 1,
+    }
+}
+
 macro_rules! codes {
     ($(#[$meta:meta])* $name:ident { $($(#[$vmeta:meta])* $variant:ident = $code:literal $text:literal),* $(,)? }) => {
         $(#[$meta])*
@@ -539,7 +646,8 @@ mod tests {
             (2, "IPL.PC", &parental),
         ]))
         .unwrap();
-        assert_eq!(conf.idle(), Ok([1, 2]));
+        assert_eq!(conf.shutdown_mode(), Ok(ShutdownMode::Idle));
+        assert_eq!(conf.idle_led_mode(), Ok(LedMode::Bright));
         assert_eq!(conf.long("IPL.CB"), Ok(0x0001_0203));
         assert_eq!(conf.byte("IPL.PGS"), Ok(1));
         assert_eq!(conf.get("X.S"), Ok(&[1, 2][..]));
