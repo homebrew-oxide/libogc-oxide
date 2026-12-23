@@ -216,7 +216,12 @@ fn check_alarms() -> bool {
 /// Compares sleeping and the screen with the time base.
 fn check_time() -> bool {
     const FRAMES: u32 = 30;
+    static RAN: AtomicBool = AtomicBool::new(false);
 
+    let other = thread::spawn(|| RAN.store(true, Relaxed));
+    thread::sleep(Duration::ZERO);
+    let ran = RAN.load(Relaxed);
+    other.join();
     let start = time::ticks();
     thread::sleep(50 * MILLISECOND);
     let slept = time::between(start, time::ticks());
@@ -228,7 +233,8 @@ fn check_time() -> bool {
     let frame = time::between(start, time::ticks()) / FRAMES;
     let count = video::retrace_count() - count;
     // 60 or 50 frames per second.
-    let ok = is_close(slept, 50 * MILLISECOND)
+    let ok = ran
+        && is_close(slept, 50 * MILLISECOND)
         && count == FRAMES
         && [16_683, 20_000]
             .iter()

@@ -244,7 +244,7 @@ pub fn yield_now() {
     kernel::schedule(|s, in_exception| s.yield_now(in_exception));
 }
 
-/// Sleeps for at least the given time.
+/// Sleeps for at least the given time. Even without any time, other threads get a turn.
 #[doc(alias = "KThreadSleepUs")]
 #[doc(alias = "KThreadSleepMs")]
 #[doc(alias = "__libogc_nanosleep")]
@@ -255,10 +255,8 @@ pub fn sleep(duration: Duration) {
 /// Sleeps for a number of time base ticks.
 #[doc(alias = "KThreadSleepTicks")]
 pub fn sleep_ticks(ticks: u64) {
-    if ticks != 0 {
-        let guard = interrupt::disable();
-        kernel::block_timeout(queue::SLEEP, 0, ticks, &guard);
-    }
+    let guard = interrupt::disable();
+    kernel::block_timeout(queue::SLEEP, 0, ticks, &guard);
 }
 
 /// Sets how long threads of the same priority run in turn, or turns this off.
