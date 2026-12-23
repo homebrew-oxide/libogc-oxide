@@ -21,6 +21,8 @@ pub mod card;
 pub mod conf;
 pub mod console;
 pub mod dsp;
+#[cfg(not(feature = "wii"))]
+pub mod dvd;
 #[cfg(feature = "wii")]
 pub mod es;
 pub mod exi;

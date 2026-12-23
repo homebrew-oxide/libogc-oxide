@@ -22,6 +22,7 @@ pub mod color;
 pub mod console;
 pub mod disc;
 pub mod dsp;
+pub mod dvd;
 mod font;
 pub mod ipc;
 pub mod nand;

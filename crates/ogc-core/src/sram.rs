@@ -60,6 +60,7 @@ const LANGUAGE: usize = 18;
 const FLAGS: usize = 19;
 const FLASH_ID: usize = 20;
 const WIRELESS_PAD: usize = 48;
+const DRIVE_ERROR: usize = 56;
 const FLASH_ID_CHECKSUM: usize = 58;
 const GBS: usize = 60;
 
@@ -274,6 +275,18 @@ impl Sram {
         let slot = slot & 1;
         self.set(FLASH_ID + 12 * slot, id);
         self.set(FLASH_ID_CHECKSUM + slot, &[flash_id_checksum(id)]);
+    }
+
+    /// Last serious error of the disc drive, see
+    /// [`Status::short_code`](crate::dvd::Status::short_code).
+    #[doc(alias = "dvderr_code")]
+    pub fn drive_error(&self) -> u8 {
+        self.bytes[DRIVE_ERROR]
+    }
+
+    /// Remembers an error of the disc drive.
+    pub fn set_drive_error(&mut self, code: u8) {
+        self.set(DRIVE_ERROR, &[code]);
     }
 }
 

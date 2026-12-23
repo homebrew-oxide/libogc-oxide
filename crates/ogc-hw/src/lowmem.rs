@@ -21,6 +21,39 @@ pub struct DiscId {
     pub gamecube_magic: u32,
 }
 
+impl DiscId {
+    /// Reads the first bytes of a disc.
+    pub fn from_bytes(bytes: &[u8; 32]) -> Self {
+        let word = |at: usize| u32::from_be_bytes(core::array::from_fn(|i| bytes[at + i]));
+        Self {
+            game_code: core::array::from_fn(|i| bytes[i]),
+            maker_code: [bytes[4], bytes[5]],
+            disc_number: bytes[6],
+            version: bytes[7],
+            streaming: bytes[8],
+            stream_buffer_size: bytes[9],
+            reserved: core::array::from_fn(|i| bytes[10 + i]),
+            wii_magic: word(24),
+            gamecube_magic: word(28),
+        }
+    }
+
+    /// The bytes as they are on the disc.
+    pub fn to_bytes(&self) -> [u8; 32] {
+        let mut bytes = [0; 32];
+        bytes[..4].copy_from_slice(&self.game_code);
+        bytes[4..6].copy_from_slice(&self.maker_code);
+        bytes[6] = self.disc_number;
+        bytes[7] = self.version;
+        bytes[8] = self.streaming;
+        bytes[9] = self.stream_buffer_size;
+        bytes[10..24].copy_from_slice(&self.reserved);
+        bytes[24..28].copy_from_slice(&self.wii_magic.to_be_bytes());
+        bytes[28..].copy_from_slice(&self.gamecube_magic.to_be_bytes());
+        bytes
+    }
+}
+
 /// Location of the program and file table on a disc.
 #[doc(alias = "EnvDiscBB2")]
 #[derive(Clone, Copy, Debug, Default)]
@@ -263,6 +296,8 @@ mod sealed {
     unsafe impl Plain for super::RvlLowMem {}
     // SAFETY: see above.
     unsafe impl Plain for super::BootstubHeader {}
+    // SAFETY: see above.
+    unsafe impl Plain for super::DiscId {}
 }
 
 /// Value at a fixed address in low memory.
@@ -327,6 +362,9 @@ impl<T: sealed::Plain> Global<T> {
 // SAFETY: the addresses belong to the globals named here.
 #[doc(alias = "g_envLowMem")]
 pub const LOW_MEM: Global<LowMem> = unsafe { Global::new(0x8000_0000) };
+/// Identification of the disc that the program came from or mounted.
+// SAFETY: see above.
+pub const DISC_ID: Global<DiscId> = unsafe { Global::new(0x8000_0000) };
 // SAFETY: see above.
 #[doc(alias = "g_envBootstub")]
 pub const BOOTSTUB: Global<BootstubHeader> = unsafe { Global::new(0x8000_1800) };
@@ -415,6 +453,15 @@ pub fn clear_for_reset() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn disc_ids_keep_their_bytes() {
+        let bytes: [u8; 32] = core::array::from_fn(|i| i as u8);
+        let id = DiscId::from_bytes(&bytes);
+        assert_eq!(id.game_code, [0, 1, 2, 3]);
+        assert_eq!(id.gamecube_magic, 0x1c1d_1e1f);
+        assert_eq!(id.to_bytes(), bytes);
+    }
 
     #[test]
     fn stub_header_accepts_both_layouts() {

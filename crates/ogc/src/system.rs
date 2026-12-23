@@ -22,7 +22,7 @@ pub use crate::rom::{
 
 // SAFETY: these registers only report and acknowledge interrupts.
 #[allow(unsafe_code)]
-const PI: Block = unsafe { Block::new(mem::IO_PI) };
+pub(crate) const PI: Block = unsafe { Block::new(mem::IO_PI) };
 const CAUSE: Reg<u32> = PI.word(0);
 const RESET_BUTTON: u32 = 0x0001_0000;
 #[cfg(not(feature = "wii"))]
