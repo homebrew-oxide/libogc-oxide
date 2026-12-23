@@ -48,6 +48,8 @@ pub mod sync;
 pub mod system;
 pub mod thread;
 pub mod time;
+#[cfg(feature = "wii")]
+pub mod usb;
 pub mod usbgecko;
 pub mod video;
 #[cfg(feature = "wii")]

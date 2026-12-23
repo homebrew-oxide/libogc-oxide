@@ -32,5 +32,6 @@ pub mod sram;
 pub mod sysconf;
 pub mod timer;
 pub mod title;
+pub mod usb;
 pub mod video;
 pub mod yay0;
