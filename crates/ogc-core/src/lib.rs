@@ -13,5 +13,9 @@
 extern crate alloc;
 
 pub mod clock;
+pub mod color;
+pub mod console;
+mod font;
 pub mod sched;
 pub mod timer;
+pub mod video;
