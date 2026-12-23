@@ -1,0 +1,17 @@
+[package]
+name = "ogc-modplay"
+description = "Player for MOD music with sound effects"
+version.workspace = true
+edition.workspace = true
+license = "BSD-3-Clause"
+repository.workspace = true
+
+[features]
+# Plays music on a GameCube with the mixer of ogc-aesnd.
+aesnd = ["dep:ogc", "dep:ogc-aesnd"]
+# The same on a Wii.
+wii = ["aesnd", "ogc/wii", "ogc-aesnd/wii"]
+
+[dependencies]
+ogc = { workspace = true, optional = true }
+ogc-aesnd = { workspace = true, optional = true }
