@@ -336,7 +336,8 @@ fn main() {
     if mode.tv_mode.scan == ScanMode::Interlaced {
         video::wait_vsync();
     }
-    println!("\n");
+    // Emulators show messages of their own at the top.
+    println!("\n\n\n\n\n");
 
     // Every check runs, also after one that failed.
     let ok = check_threads()

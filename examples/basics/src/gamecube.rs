@@ -2,9 +2,11 @@
 
 //! Checks of the hardware that only the GameCube has.
 
-use ogc::aram::{self, Priority, State, Transfer};
+use core::time::Duration;
+
+use ogc::aram::{self, Priority, Transfer};
 use ogc::disc::Disc;
-use ogc::dvd::{self, DiscDrive};
+use ogc::dvd::{self, DiscDrive, State};
 use ogc::hw::dma::DmaBuf;
 use ogc::sync::MessageQueue;
 use ogc::{thread, time};
@@ -32,7 +34,7 @@ fn check_aram() -> bool {
     let ticket = Transfer::to_main(address, DmaBuf::zeroed(data.len()))
         .priority(Priority::High)
         .then(|buffer| assert!(DONE.try_send(buffer).is_ok()));
-    ok &= DONE.receive()[..] == data && ticket.state() == State::Finished;
+    ok &= DONE.receive()[..] == data && ticket.state() == aram::State::Finished;
 
     aram::reset();
     ok &= !aram::is_ready() && aram::size() == size && aram::alloc(32) == Some(aram::BASE);
@@ -53,15 +55,18 @@ fn check_disc() -> bool {
     });
     let start = time::ticks();
     let mounted = loop {
-        match MOUNTED.try_receive() {
-            None if time::between(start, time::ticks()) > 2000 * MILLISECOND => {
-                let state = mount.state();
-                mount.cancel();
-                return show("disc", true, format_args!("none, the drive says {state:?}"));
-            }
-            None => thread::sleep(MILLISECOND),
-            Some(mounted) => break mounted,
+        if let Some(mounted) = MOUNTED.try_receive() {
+            break mounted;
         }
+        let state = mount.state();
+        if let State::NoDisc | State::CoverOpen = state {
+            mount.cancel();
+            return show("disc", true, format_args!("none, the drive says {state:?}"));
+        }
+        if time::between(start, time::ticks()) > Duration::from_secs(10) {
+            return show("disc", false, format_args!("no answer, state {state:?}"));
+        }
+        thread::sleep(MILLISECOND);
     };
     let mut sector = [0; 2048];
     let read = mounted

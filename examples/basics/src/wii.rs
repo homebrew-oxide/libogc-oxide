@@ -4,7 +4,7 @@
 
 use ogc::fs::{self, File, OpenOptions, SeekFrom};
 use ogc::isfs::{self, Flash};
-use ogc::{conf, es, ios};
+use ogc::{conf, es, ios, ipc};
 use ogc_di::{Drive, SECTOR_SIZE};
 
 use crate::{pattern, show};
@@ -14,16 +14,19 @@ pub fn check() -> bool {
 }
 
 fn check_services() -> bool {
-    let version = ios::version();
-    let device = es::device_id();
-    let titles = es::titles().map(|titles| titles.len());
-    let settings = conf::init().and_then(|()| conf::language());
-    let ok = version.is_ok() && device.is_ok() && titles.is_ok() && settings.is_ok();
-    show(
-        "services",
-        ok,
-        format_args!("IOS {version:?}, {titles:?} titles, language {settings:?}"),
-    )
+    let ask = || {
+        conf::init()?;
+        es::device_id()?;
+        Ok::<_, ipc::Error>((ios::version()?, es::titles()?.len(), conf::language()?))
+    };
+    match ask() {
+        Ok((version, titles, language)) => show(
+            "services",
+            titles != 0,
+            format_args!("IOS {version}, titles: {titles}, language: {language:?}"),
+        ),
+        Err(error) => show("services", false, format_args!("{error}")),
+    }
 }
 
 /// Works in a directory of the flash memory that the system clears at its start.
