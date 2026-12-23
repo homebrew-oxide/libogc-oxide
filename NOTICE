@@ -1,0 +1,7 @@
+libogc-oxide is a Rust rewrite of libogc.
+
+Upstream: https://github.com/devkitPro/libogc
+Based on commit: 635e9e02878dbdc11a5077089e973df33a93fea5
+
+This is an altered version and not the original software. The upstream
+license and copyright notices apply and are kept in LICENSE.
