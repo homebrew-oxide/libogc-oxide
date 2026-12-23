@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Zlib
 // SPDX-FileCopyrightText: Copyright (C) 2004 - 2025 Michael Wiedenbauer (shagkur), Dave Murphy (WinterMute)
 // SPDX-FileCopyrightText: Copyright fincs, devkitPro
+// SPDX-FileCopyrightText: Copyright (C) 2008 - 2025 Hector Martin (marcan)
 
 //! Hardware independent logic of the GameCube and Wii system library.
 //!
@@ -12,15 +13,19 @@
 
 extern crate alloc;
 
+pub mod bootinfo;
 pub mod clock;
 pub mod color;
 pub mod console;
 mod font;
+pub mod ipc;
 pub mod pad;
 pub mod rom_font;
 pub mod sched;
 pub mod si;
 pub mod sram;
+pub mod sysconf;
 pub mod timer;
+pub mod title;
 pub mod video;
 pub mod yay0;
