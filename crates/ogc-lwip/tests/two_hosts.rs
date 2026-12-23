@@ -521,11 +521,25 @@ fn an_important_connection_replaces_another_one() {
     cable.a.tcp_close(id);
     cable.a.tcp_set_priority(a, TcpPriority::MIN).unwrap();
     cable.a.tcp_open().unwrap();
-    // The user still holds the aborted connection.
-    assert_eq!(cable.a.tcp_open(), Err(Error::OutOfMemory));
+    // The user still holds the aborted connection, but it takes no room.
+    cable.a.tcp_open().unwrap();
     assert_eq!(cable.a.tcp_error(a), Some(Error::Aborted));
+    assert_eq!(cable.a.tcp_open(), Err(Error::OutOfMemory));
     cable.run(SECOND);
     assert_eq!(cable.b.tcp_error(b), Some(Error::Reset));
+}
+
+#[test]
+fn the_port_of_an_ended_connection_is_free() {
+    let mut cable = Cable::new();
+    let (a, b) = cable.connect();
+    let port = cable.a.tcp_local(a).unwrap();
+    let id = cable.a.tcp_open().unwrap();
+    assert_eq!(cable.a.tcp_bind(id, port), Err(Error::AddressInUse));
+    cable.b.tcp_abort(b);
+    cable.run(SECOND);
+    assert_eq!(cable.a.tcp_error(a), Some(Error::Reset));
+    cable.a.tcp_bind(id, port).unwrap();
 }
 
 #[test]

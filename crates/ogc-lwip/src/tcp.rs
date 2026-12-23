@@ -377,6 +377,11 @@ impl Pcb {
         !matches!(self.state, TcpState::Closed | TcpState::TimeWait)
     }
 
+    /// Whether the connection is over, and only the user still has its handle.
+    fn has_ended(&self) -> bool {
+        self.state == TcpState::Closed && self.remote != UNSPECIFIED
+    }
+
     fn idle_ticks(&self, now: u32) -> u32 {
         now.wrapping_sub(self.last_activity)
     }
@@ -943,6 +948,7 @@ struct Listener {
 
 #[derive(Debug)]
 pub(crate) struct Tcp {
+    /// Connections that have ended do not count for the limit of the configuration.
     pcbs: Table<Pcb>,
     listeners: Table<Listener>,
     /// Slow timer ticks.
@@ -971,7 +977,7 @@ impl Tcp {
     pub fn new(config: &Config, random: u32) -> Self {
         let ports = u32::from(Self::LAST_PORT - Self::FIRST_PORT + 1);
         Self {
-            pcbs: Table::new(config.tcp_connections),
+            pcbs: Table::new(usize::MAX),
             listeners: Table::new(config.tcp_listeners),
             now: 0,
             next_tick: Duration::ZERO,
@@ -1043,7 +1049,8 @@ impl Tcp {
     /// late segments goes, or else the least important one up to `priority`.
     #[doc(alias = "tcp_alloc")]
     fn insert(&mut self, pcb: Pcb, priority: Option<TcpPriority>, net: &mut Net) -> Option<u32> {
-        if self.pcbs.is_full() {
+        let limit = net.config.tcp_connections;
+        if self.connections() >= limit {
             let now = self.now;
             let time_wait = self
                 .pcbs
@@ -1063,7 +1070,13 @@ impl Tcp {
                 }
             }
         }
-        self.pcbs.insert(pcb)
+        (self.connections() < limit)
+            .then(|| self.pcbs.insert(pcb))
+            .flatten()
+    }
+
+    fn connections(&self) -> usize {
+        self.pcbs.iter().filter(|(_, pcb)| !pcb.has_ended()).count()
     }
 
     #[doc(alias = "tcp_new_port")]
@@ -1239,7 +1252,8 @@ impl Stack {
         }
         let listeners = self.tcp.listeners.iter().map(|(_, l)| l.local);
         let pcbs = self.tcp.pcbs.iter().filter_map(|(other, pcb)| {
-            (other != id.0 && pcb.state != TcpState::TimeWait).then_some(pcb.local)
+            let is_over = pcb.state == TcpState::TimeWait || pcb.has_ended();
+            (other != id.0 && !is_over).then_some(pcb.local)
         });
         if listeners.chain(pcbs).any(|used| overlap(used, address)) {
             return Err(Error::AddressInUse);
