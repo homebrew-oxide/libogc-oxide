@@ -196,3 +196,12 @@ pub fn reboot() -> Result<()> {
     blank_screen();
     send(command::HOT_RESET, 0).map(drop)
 }
+
+/// Same as [`reboot`] after a crash, without an answer.
+#[cfg(target_arch = "powerpc")]
+pub(crate) fn reboot_after_crash() {
+    if let Some(fd) = STATE.with(|s| s.immediate.as_ref().map(Device::fd)) {
+        blank_screen();
+        ipc::send_after_crash(fd, command::HOT_RESET);
+    }
+}

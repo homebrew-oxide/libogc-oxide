@@ -14,9 +14,9 @@ use core::ops::Deref;
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use core::time::Duration;
 
-use ogc_core::ipc::{Channel, Command, MESSAGE_SIZE, RESULT_OFFSET, Relaunch, VECTOR_SIZE};
+use ogc_core::ipc::{Channel, Command, MESSAGE_SIZE, RESULT_OFFSET, Relaunch, VECTOR_SIZE, encode};
 use ogc_hw::cache;
-use ogc_hw::dma::is_dma_safe;
+use ogc_hw::dma::{Align32, is_dma_safe};
 use ogc_hw::heap::SharedHeap;
 use ogc_hw::interrupt::{self, IrqCell, in_exception};
 use ogc_hw::irq::{self, Irq, IrqMask};
@@ -29,6 +29,7 @@ pub use ogc_hw::dma::DmaBuf;
 use crate::heap::Arena;
 use crate::kernel;
 use crate::sync::WaitQueue;
+use crate::time::busy_wait;
 
 /// Error code of a service.
 ///
@@ -320,6 +321,47 @@ fn on_taken() {
         signal(control::RELEASE);
     }
     CHANNEL.with(pump);
+}
+
+/// The message after a crash, its input and its output.
+static LAST: IrqCell<Align32<[[u8; 32]; 3]>> = IrqCell::new(Align32([[0; 32]; 3]));
+
+/// Sends a command with empty buffers after a crash, when no thread can wait and the
+/// heap may be damaged. Nothing reads the answer.
+#[cfg_attr(not(target_arch = "powerpc"), allow(dead_code))]
+pub(crate) fn send_after_crash(fd: Fd, command: u32) {
+    let address = LAST.with(|memory| {
+        let base = physical_address(memory.as_ptr());
+        let args = [command, base + 32, 32, base + 64, 32];
+        memory[0] = encode(Command::Ioctl, fd.0, args);
+        cache::flush_slice(&memory[..]);
+        base
+    });
+    // The processor may still have to take the last message.
+    for _ in 0..1000 {
+        skip_events();
+        if CONTROL.read() & control::SEND == 0 {
+            break;
+        }
+        busy_wait(Duration::from_millis(1));
+    }
+    MESSAGE.write(address);
+    signal(control::SEND);
+}
+
+/// Confirms what the processor reports without looking at it. It does nothing else
+/// before that.
+#[cfg_attr(not(target_arch = "powerpc"), allow(dead_code))]
+pub(crate) fn skip_events() {
+    if CONTROL.read() & control::ANSWERED != 0 {
+        signal(control::ANSWERED);
+        acknowledge_irq();
+        signal(control::RELEASE);
+    }
+    if CONTROL.read() & control::TAKEN != 0 {
+        signal(control::TAKEN);
+        acknowledge_irq();
+    }
 }
 
 /// Memory that the system program sets aside for requests, without the part that
@@ -1027,6 +1069,15 @@ mod tests {
         let table = frame.physical() + 32;
         assert_eq!(words(&frame)[..8], [7, 0, 5, 9, 2, 1, table, 0]);
         assert_eq!(words(&frame)[8..14], [from, 2, 0, 0, to, 40]);
+    }
+
+    #[test]
+    fn crashes_send_without_a_heap() {
+        send_after_crash(Fd(3), 0x2001);
+        assert_eq!(CONTROL.read(), control::SEND);
+        let base = MESSAGE.read();
+        let expected = [6, 0, 3, 0x2001, base + 32, 32, base + 64, 32];
+        assert_eq!(LAST.with(|memory| words(&memory[0])), expected);
     }
 
     #[test]

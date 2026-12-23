@@ -368,9 +368,7 @@ mod reset {
         };
         crate::ios::shut_down_subsystems();
         finish_program();
-        loop {
-            core::hint::spin_loop();
-        }
+        hang()
     }
 
     /// Ends the program and goes back to the loader that started it, or to the
@@ -395,7 +393,13 @@ mod reset {
     /// Goes back to the loader after a crash, without a proper end.
     #[doc(alias = "__reload")]
     pub(crate) fn reload() -> ! {
+        static STARTED: AtomicBool = AtomicBool::new(false);
+
         core::mem::forget(interrupt::disable());
+        // Another crash on the way out would come back here.
+        if STARTED.swap(true, Relaxed) {
+            hang();
+        }
         if BOOTSTUB.read().is_present() {
             // SAFETY: the stub is present. Devices may still run, but the
             // alternative is a console that hangs.
@@ -405,9 +409,20 @@ mod reset {
             }
         }
         #[cfg(feature = "wii")]
-        reset(Reset::HotReset, 0);
+        {
+            crate::stm::reboot_after_crash();
+            loop {
+                crate::ipc::skip_events();
+            }
+        }
         #[cfg(not(feature = "wii"))]
         hot_reset(0)
+    }
+
+    fn hang() -> ! {
+        loop {
+            core::hint::spin_loop();
+        }
     }
 }
 
