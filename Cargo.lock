@@ -110,6 +110,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ogc-wiiuse"
+version = "0.1.0"
+dependencies = [
+ "bitflags",
+ "libm",
+ "ogc-bt",
+ "ogc-core",
+]
+
+[[package]]
 name = "triangle"
 version = "0.1.0"
 dependencies = [

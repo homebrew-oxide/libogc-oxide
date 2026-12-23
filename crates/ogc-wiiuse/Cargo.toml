@@ -1,0 +1,13 @@
+[package]
+name = "ogc-wiiuse"
+description = "Wii Remotes, their extensions and the Balance Board"
+version.workspace = true
+edition.workspace = true
+license = "GPL-3.0-or-later WITH Classpath-exception-2.0 AND Zlib"
+repository.workspace = true
+
+[dependencies]
+bitflags.workspace = true
+libm = "0.2"
+ogc-bt.workspace = true
+ogc-core.workspace = true

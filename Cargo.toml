@@ -12,6 +12,7 @@ members = [
     "crates/ogc-lwip",
     "crates/ogc-smb",
     "crates/ogc-tpl",
+    "crates/ogc-wiiuse",
     "examples/hello",
     "examples/triangle",
 ]
