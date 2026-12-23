@@ -351,9 +351,12 @@ impl Port {
     #[doc(alias = "ogc_card_write")]
     #[doc(alias = "ogc_card_writepage")]
     fn write(&self, address: usize, data: &[u8]) -> Result<()> {
-        for (page, data) in data.chunks(PAGE_SIZE).enumerate() {
-            let command = ogc_core::card::page_command(0xf2, address + page * PAGE_SIZE);
-            self.run(Duration::from_millis(100), &[&command, data])?;
+        // A page goes out in a single transfer when its memory is aligned.
+        let mut page = DmaBuf::zeroed(PAGE_SIZE);
+        for (index, data) in data.as_chunks::<PAGE_SIZE>().0.iter().enumerate() {
+            let command = ogc_core::card::page_command(0xf2, address + index * PAGE_SIZE);
+            page.copy_from_slice(data);
+            self.run(Duration::from_millis(100), &[&command, &page])?;
         }
         Ok(())
     }
