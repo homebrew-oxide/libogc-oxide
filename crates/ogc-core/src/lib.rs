@@ -27,6 +27,7 @@ mod font;
 pub mod ipc;
 pub mod nand;
 pub mod net;
+pub mod noise;
 pub mod pad;
 pub mod rom_font;
 pub mod sched;

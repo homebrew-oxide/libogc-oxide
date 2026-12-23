@@ -13,7 +13,9 @@ wii = ["ogc-hw/wii"]
 [dependencies]
 bitflags.workspace = true
 ogc-core.workspace = true
+ogc-debug.workspace = true
 ogc-gu.workspace = true
 ogc-gx.workspace = true
 ogc-hw.workspace = true
+ogc-lwip.workspace = true
 ogc-tpl.workspace = true

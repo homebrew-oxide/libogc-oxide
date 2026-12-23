@@ -25,7 +25,9 @@ repository = "https://github.com/DevYukine/libogc-oxide"
 [workspace.dependencies]
 bitflags = "2"
 ogc = { path = "crates/ogc" }
+ogc-bt = { path = "crates/ogc-bt" }
 ogc-core = { path = "crates/ogc-core" }
+ogc-debug = { path = "crates/ogc-debug" }
 ogc-gu = { path = "crates/ogc-gu" }
 ogc-gx = { path = "crates/ogc-gx" }
 ogc-hw = { path = "crates/ogc-hw" }

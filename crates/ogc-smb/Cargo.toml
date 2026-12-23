@@ -6,5 +6,12 @@ edition.workspace = true
 license = "LGPL-2.1-or-later"
 repository.workspace = true
 
+[features]
+# Connects the client to the sockets of the system library.
+ogc = ["dep:ogc"]
+# Same for the Wii. Without it `ogc` targets the GameCube.
+wii = ["ogc", "ogc/wii"]
+
 [dependencies]
 bitflags.workspace = true
+ogc = { workspace = true, optional = true }

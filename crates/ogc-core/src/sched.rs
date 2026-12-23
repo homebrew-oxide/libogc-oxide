@@ -254,6 +254,11 @@ impl Scheduler {
         }
     }
 
+    /// Slot of the first thread from `slot` on.
+    pub fn next_live(&self, slot: usize) -> Option<usize> {
+        (slot..self.threads.len()).find(|slot| self.threads[*slot].live)
+    }
+
     pub fn state(&self, id: ThreadId) -> Option<State> {
         self.slot(id).map(|s| self.get(s).state)
     }

@@ -178,6 +178,18 @@ pub(crate) fn inspect<R>(f: impl FnOnce(&Scheduler) -> R) -> R {
     with(|k| f(&k.sched))
 }
 
+/// Registers that a thread had when it stopped running. Those of the running thread
+/// are older, except for the floating point registers in the panic handler.
+pub(crate) fn saved_context(slot: usize) -> Option<Context> {
+    with(|k| {
+        (k.sched.next_live(slot)? == slot).then_some(())?;
+        // SAFETY: interrupts are off, so nothing else accesses contexts.
+        k.contexts
+            .get(slot)
+            .map(|context| unsafe { (*context.0.get()).clone() })
+    })
+}
+
 #[track_caller]
 pub(crate) fn assert_can_block() {
     assert!(!in_exception(), "interrupt handlers must not block");

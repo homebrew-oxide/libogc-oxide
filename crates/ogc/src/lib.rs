@@ -16,10 +16,13 @@ extern crate alloc;
 #[cfg(not(feature = "wii"))]
 pub mod aram;
 pub mod audio;
+#[cfg(not(feature = "wii"))]
+pub mod bba;
 pub mod card;
 #[cfg(feature = "wii")]
 pub mod conf;
 pub mod console;
+pub mod debug;
 pub mod dsp;
 #[cfg(not(feature = "wii"))]
 pub mod dvd;
@@ -61,4 +64,6 @@ pub mod wiilaunch;
 pub use ogc_core::disc;
 pub use ogc_gu as gu;
 pub use ogc_hw as hw;
+#[cfg(not(feature = "wii"))]
+pub use ogc_lwip as lwip;
 pub use ogc_tpl as tpl;

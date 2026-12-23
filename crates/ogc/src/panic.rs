@@ -23,7 +23,7 @@ use crate::pad::{self, Buttons, Port};
 use crate::time::busy_wait;
 use crate::usbgecko::Gecko;
 use crate::video::{self, PixelPair, TvFormat};
-use crate::{gx, report, system, thread};
+use crate::{debug, gx, report, system, thread};
 
 /// Physical address of the picture, above the memory that programs use.
 const PICTURE: u32 = 0x0170_0000;
@@ -174,6 +174,9 @@ fn enter() {
 
 #[doc(alias = "__libogc_panic")]
 fn on_exception(number: u32, context: &mut Context) {
+    if debug::handle(number, context) {
+        return;
+    }
     enter();
     let exception = Exception::from_number(number);
     let mut screen = Screen::new();

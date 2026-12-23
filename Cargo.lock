@@ -27,9 +27,11 @@ version = "0.1.0"
 dependencies = [
  "bitflags",
  "ogc-core",
+ "ogc-debug",
  "ogc-gu",
  "ogc-gx",
  "ogc-hw",
+ "ogc-lwip",
  "ogc-tpl",
 ]
 
@@ -97,6 +99,7 @@ name = "ogc-smb"
 version = "0.1.0"
 dependencies = [
  "bitflags",
+ "ogc",
 ]
 
 [[package]]

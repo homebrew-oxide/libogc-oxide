@@ -46,7 +46,7 @@ pub use config::Config;
 pub use error::{Discard, Error};
 pub use interface::{Addresses, Interface, InterfaceFlags, InterfaceId};
 pub use packet::{Layer, Packet};
-pub use platform::{Clock, Link, Local, Random, Shared, Sleep, pump};
+pub use platform::{Clock, Link, Local, Random, Shared, Sleep, flush, pump};
 pub use raw::RawId;
 pub use socket::Socket;
 pub use stack::Stack;

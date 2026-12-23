@@ -64,6 +64,15 @@ pub fn system_ticks() -> u64 {
     BOOT_TIME.read().wrapping_add(ticks())
 }
 
+/// Time between two values of [`ticks`].
+#[doc(alias = "diff_sec")]
+#[doc(alias = "diff_msec")]
+#[doc(alias = "diff_usec")]
+#[doc(alias = "diff_nsec")]
+pub fn between(start: u64, end: u64) -> Duration {
+    CLOCK.ticks_to_duration(end.wrapping_sub(start))
+}
+
 /// Sets the time base. Running timers keep their old targets.
 #[doc(alias = "settime")]
 pub fn set_ticks(ticks: u64) {

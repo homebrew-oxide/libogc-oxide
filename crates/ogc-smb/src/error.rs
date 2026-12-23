@@ -65,7 +65,8 @@ pub enum Error {
     /// Lengths or offsets in an answer are wrong.
     #[doc(alias = "SMB_BAD_DATALEN")]
     Malformed,
-    /// A name or the password in the login is too long.
+    /// A name or the password in the login is too long, or the server has no
+    /// address.
     #[doc(alias = "SMB_BAD_LOGINDATA")]
     InvalidLogin,
     /// The path is too long or contains a zero.
@@ -95,7 +96,7 @@ impl fmt::Display for Error {
             Self::NoCommonDialect => "the server does not know the dialect NT LM 0.12",
             Self::ChallengeLength => "the login challenge has an unknown size",
             Self::Malformed => "the answer of the server is damaged",
-            Self::InvalidLogin => "a name or the password is too long",
+            Self::InvalidLogin => "a name or the password is not valid",
             Self::InvalidPath => "the path is not valid",
             Self::StaleFile => "the connection of the file was lost",
         })

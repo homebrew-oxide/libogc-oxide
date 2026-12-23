@@ -9,7 +9,8 @@
 //! anyone who listens can guess them from the login (NTLM v1). Use it in networks
 //! that you trust.
 //!
-//! [`Client`] works on top of a [`Network`], which the program provides.
+//! [`Client`] works on top of a [`Network`]. The feature `ogc` implements it for the
+//! sockets of the system library.
 #![no_std]
 #![forbid(unsafe_code)]
 
@@ -24,8 +25,12 @@ mod netbios;
 mod network;
 mod ntlm;
 mod session;
+#[cfg(feature = "ogc")]
+mod sockets;
 
 pub use client::{Client, File, Login, Search};
 pub use error::{Error, Status};
 pub use network::{Network, Stream};
 pub use session::{Access, Attributes, DiskSpace, Entry, FileTime, OpenMode, Sharing};
+#[cfg(feature = "ogc")]
+pub use sockets::*;

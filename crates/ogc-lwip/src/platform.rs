@@ -84,7 +84,8 @@ pub fn pump(stack: &mut Stack, id: InterfaceId, link: &mut impl Link, now: Durat
     flush(stack, id, link);
 }
 
-fn flush(stack: &mut Stack, id: InterfaceId, link: &mut impl Link) {
+/// Sends the frames that wait in the stack, as far as the device takes them.
+pub fn flush(stack: &mut Stack, id: InterfaceId, link: &mut impl Link) {
     while link.can_send()
         && let Some(frame) = stack.next_frame(id)
     {
