@@ -54,6 +54,14 @@ impl ThreadId {
     pub const fn as_token(self) -> usize {
         (self.generation as usize) << 16 | self.slot as usize
     }
+
+    /// The thread that [`as_token`](Self::as_token) returned `token` for.
+    pub const fn from_token(token: usize) -> Self {
+        Self {
+            slot: token as u16,
+            generation: (token >> 16) as u16,
+        }
+    }
 }
 
 #[doc(alias = "KThrState")]
