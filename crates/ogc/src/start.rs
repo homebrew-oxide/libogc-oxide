@@ -5,12 +5,10 @@
 
 /// Declares the main function of the program.
 ///
-/// The program goes back to the loader or the menu when the function returns.
+/// The program goes back to the loader or the menu when the function returns. Its
+/// crate needs the attributes `#![no_std]` and `#![no_main]`.
 ///
-/// ```ignore
-/// #![no_std]
-/// #![no_main]
-///
+/// ```no_run
 /// ogc::entry!(main);
 ///
 /// fn main() {
