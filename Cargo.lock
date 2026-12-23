@@ -29,6 +29,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ogc-gx"
+version = "0.1.0"
+dependencies = [
+ "libm",
+ "ogc-core",
+]
+
+[[package]]
 name = "ogc-hw"
 version = "0.1.0"
 dependencies = [

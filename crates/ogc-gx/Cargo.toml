@@ -1,0 +1,11 @@
+[package]
+name = "ogc-gx"
+description = "Command encoder for the graphics processor of the GameCube and Wii"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+libm = "0.2"
+ogc-core.workspace = true

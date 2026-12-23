@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/ogc-core",
     "crates/ogc-gu",
+    "crates/ogc-gx",
     "crates/ogc-hw",
 ]
 
@@ -16,6 +17,7 @@ repository = "https://github.com/DevYukine/libogc-oxide"
 bitflags = "2"
 ogc-core = { path = "crates/ogc-core" }
 ogc-gu = { path = "crates/ogc-gu" }
+ogc-gx = { path = "crates/ogc-gx" }
 ogc-hw = { path = "crates/ogc-hw" }
 
 [profile.dev]
