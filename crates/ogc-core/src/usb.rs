@@ -164,6 +164,9 @@ pub mod request_type {
 /// Feature of an endpoint that is set while it does not transfer.
 #[doc(alias = "USB_FEATURE_ENDPOINT_HALT")]
 pub const ENDPOINT_HALT: u16 = 0;
+/// Attribute of endpoints for bulk transfers.
+#[doc(alias = "USB_ENDPOINT_BULK")]
+pub const ENDPOINT_BULK: u8 = 0x02;
 /// Attribute of endpoints for interrupt transfers.
 #[doc(alias = "USB_ENDPOINT_INTERRUPT")]
 pub const ENDPOINT_INTERRUPT: u8 = 0x03;

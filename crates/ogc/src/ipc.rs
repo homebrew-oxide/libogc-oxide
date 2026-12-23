@@ -12,12 +12,13 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::ops::Deref;
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use core::time::Duration;
 
 use ogc_core::ipc::{Channel, Command, MESSAGE_SIZE, RESULT_OFFSET, Relaunch, VECTOR_SIZE};
 use ogc_hw::cache;
 use ogc_hw::dma::is_dma_safe;
 use ogc_hw::heap::SharedHeap;
-use ogc_hw::interrupt::{IrqCell, in_exception};
+use ogc_hw::interrupt::{self, IrqCell, in_exception};
 use ogc_hw::irq::{self, Irq, IrqMask};
 use ogc_hw::mem::physical_address;
 use ogc_hw::mmio::{Block, Reg};
@@ -117,7 +118,7 @@ pub struct Reply {
 
 #[derive(Clone, Copy, Debug)]
 enum Call {
-    Open(Mode),
+    Open(u32),
     Close,
     Read,
     Write,
@@ -161,7 +162,7 @@ fn write_message(frame: &mut DmaBuf, call: Call, fd: i32, inputs: &[Span], outpu
     let first = |spans: &[Span]| spans.first().copied().unwrap_or_default();
     let (input, output) = (first(inputs), first(outputs));
     let (command, args) = match call {
-        Call::Open(mode) => (Command::Open, [input.address, mode as u32, 0, 0, 0]),
+        Call::Open(mode) => (Command::Open, [input.address, mode, 0, 0, 0]),
         Call::Close => (Command::Close, [0; 5]),
         Call::Read => (Command::Read, [output.address, output.len, 0, 0, 0]),
         Call::Write => (Command::Write, [input.address, input.len, 0, 0, 0]),
@@ -392,7 +393,9 @@ fn call(call: Call, fd: i32, inputs: &[&[u8]], outputs: &mut [&mut [u8]]) -> Res
                 copies.push(None);
                 return Span::of(data);
             }
+            // Services also read some of the buffers that they write.
             let (start, span) = copy(data.len());
+            frame[start..start + data.len()].copy_from_slice(data);
             copies.push(Some(start));
             span
         })
@@ -498,6 +501,29 @@ impl<T> Request<T> {
         let (call, fd) = self.target?;
         let frame = self.frame(call, fd);
         (self.decode)(wait_for(frame, self.inputs, self.outputs, Relaunch::No).1)
+    }
+
+    /// Same as [`wait`](Self::wait) for a limited time. Returns `None` when the time
+    /// ran out. The service still works on the request then, which keeps its
+    /// buffers until the answer.
+    #[track_caller]
+    pub fn wait_timeout(self, timeout: Duration) -> Option<Result<T>>
+    where
+        T: Send + 'static,
+    {
+        kernel::assert_can_block();
+        let waiter = Arc::new((WaitQueue::new(), IrqCell::new(None)));
+        let answered = waiter.clone();
+        self.then(move |result| {
+            answered.1.with(|answer| *answer = Some(result));
+            answered.0.broadcast();
+        });
+        let (queue, answer) = &*waiter;
+        let _guard = interrupt::disable();
+        if answer.with(|answer| answer.is_none()) {
+            queue.wait_timeout(timeout);
+        }
+        answer.with(Option::take)
     }
 
     /// Sends the request. An interrupt handler calls `done` with the answer. When
@@ -800,6 +826,11 @@ pub fn open_request(path: &str, mode: Mode) -> Request<Device> {
 
 /// Same as [`open_request`] with a type around the device.
 pub(crate) fn open_as<T: From<Device>>(path: &str, mode: Mode) -> Request<T> {
+    open_with(path, mode as u32)
+}
+
+/// Same as [`open_as`] for services with modes of their own.
+pub(crate) fn open_with<T: From<Device>>(path: &str, mode: u32) -> Request<T> {
     match path_buffer(path) {
         Ok(path) => Request::new(
             Call::Open(mode),

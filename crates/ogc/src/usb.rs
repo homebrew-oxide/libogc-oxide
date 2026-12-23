@@ -13,9 +13,9 @@ use alloc::vec::Vec;
 
 use ogc_core::usb::Message;
 pub use ogc_core::usb::{
-    Configuration, DeviceDescriptor, DeviceEntry, ENDPOINT_HALT, ENDPOINT_IN, ENDPOINT_INTERRUPT,
-    Endpoint, HidDescriptor, Interface, Setup, class, descriptor, descriptor_size, report, request,
-    request_type,
+    Configuration, DeviceDescriptor, DeviceEntry, ENDPOINT_BULK, ENDPOINT_HALT, ENDPOINT_IN,
+    ENDPOINT_INTERRUPT, Endpoint, HidDescriptor, Interface, Setup, class, descriptor,
+    descriptor_size, report, request, request_type,
 };
 use ogc_hw::interrupt::IrqCell;
 use ogc_hw::mem;
@@ -342,6 +342,11 @@ impl Device {
             Handle::Old(device) => !device.is_stale(),
             Handle::New(_, id) => find(*id).is_some(),
         }
+    }
+
+    /// Whether version 5 of a service handles the device.
+    pub(crate) fn has_new_service(&self) -> bool {
+        matches!(self.0, Handle::New(..))
     }
 
     fn transfer(&self, message: Message, data: DmaBuf) -> Request<Moved> {

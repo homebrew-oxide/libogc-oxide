@@ -13,6 +13,8 @@
 
 extern crate alloc;
 
+#[cfg(feature = "wii")]
+pub mod aes;
 #[cfg(not(feature = "wii"))]
 pub mod aram;
 pub mod audio;
@@ -46,6 +48,8 @@ pub mod pad;
 pub mod panic;
 pub mod report;
 mod rom;
+#[cfg(feature = "wii")]
+pub mod sha;
 pub mod si;
 mod start;
 #[cfg(feature = "wii")]
@@ -56,10 +60,16 @@ pub mod thread;
 pub mod time;
 #[cfg(feature = "wii")]
 pub mod usb;
+#[cfg(feature = "wii")]
+pub mod usb_mouse;
+#[cfg(feature = "wii")]
+pub mod usb_storage;
 pub mod usbgecko;
 pub mod video;
 #[cfg(feature = "wii")]
 pub mod wiilaunch;
+#[cfg(feature = "wii")]
+pub mod wireless;
 
 pub use ogc_core::disc;
 pub use ogc_gu as gu;

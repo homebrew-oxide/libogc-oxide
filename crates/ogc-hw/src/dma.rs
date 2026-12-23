@@ -110,6 +110,16 @@ impl DmaBuf {
         self.len = self.len.min(len);
     }
 
+    /// Changes the size of the visible part.
+    ///
+    /// # Panics
+    ///
+    /// When the buffer was allocated with fewer cache lines.
+    pub fn set_len(&mut self, len: usize) {
+        assert!(len <= self.padded_len);
+        self.len = len;
+    }
+
     /// Physical address for a device.
     pub fn physical(&self) -> u32 {
         physical_address(self.memory.as_ptr())
