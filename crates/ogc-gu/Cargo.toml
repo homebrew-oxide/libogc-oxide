@@ -1,0 +1,10 @@
+[package]
+name = "ogc-gu"
+description = "Matrix, vector and quaternion math for GameCube and Wii graphics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+libm = "0.2"
