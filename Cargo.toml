@@ -1,0 +1,24 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/ogc-hw",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Zlib"
+repository = "https://github.com/DevYukine/libogc-oxide"
+
+[workspace.dependencies]
+bitflags = "2"
+ogc-hw = { path = "crates/ogc-hw" }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1

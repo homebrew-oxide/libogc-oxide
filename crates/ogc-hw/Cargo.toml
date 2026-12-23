@@ -1,0 +1,14 @@
+[package]
+name = "ogc-hw"
+description = "Processor and register access for the GameCube and Wii"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Builds for the Wii. Without it the crate targets the GameCube.
+wii = []
+
+[dependencies]
+bitflags.workspace = true
