@@ -15,6 +15,7 @@ use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use core::time::Duration;
 
 use ogc::console::{self, escape};
+use ogc::hw::quant::{self, Gqr, QuantType};
 use ogc::pad::{self, Port};
 use ogc::sync::{Condvar, MessageQueue, Mutex};
 use ogc::thread::{self, Priority};
@@ -274,6 +275,23 @@ fn check_interrupts() -> bool {
     )
 }
 
+/// The processor converts between integers and floats with a scale.
+fn check_casts() -> bool {
+    quant::init();
+    let plain = (quant::u8_to_f32(200), quant::f32_to_i8(black_box(-300.0)));
+    quant::set(Gqr::Gqr5, QuantType::S16, 8);
+    let scaled = (quant::i16_to_f32(-384), quant::f32_to_i16(black_box(1.25)));
+    // This format has four bytes, and the ones after the value are zero.
+    quant::set(Gqr::Gqr2, QuantType::F32, 0);
+    let float = quant::u8_to_f32(0x3f);
+    quant::init();
+    show(
+        "casts",
+        plain == (200.0, -128) && scaled == (-1.5, 320) && float == 0.5,
+        format_args!("{plain:?}, scaled {scaled:?}, as a float {float}"),
+    )
+}
+
 fn check_heap() -> bool {
     let before = heap::heap_info().used_size;
     let mut blocks = Vec::new();
@@ -366,6 +384,7 @@ fn main() {
         & check_alarms()
         & check_time()
         & check_interrupts()
+        & check_casts()
         & check_heap()
         & check_font()
         & hardware::check()

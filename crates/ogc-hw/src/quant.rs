@@ -88,12 +88,15 @@ macro_rules! casts {
         pub fn $load(value: $int) -> f32 {
             #[cfg(target_arch = "powerpc")]
             {
+                let mut data = [0u32; 2];
                 let out: f32;
-                // SAFETY: `psq_l f1, 0(r3), 1, gqr` reads one integer.
+                // SAFETY: `psq_l f1, 0(r3), 1, gqr` reads at most four bytes, which
+                // depends on the format in the register.
                 unsafe {
+                    (&raw mut data).cast::<$int>().write(value);
                     core::arch::asm!(
                         ".long (56<<26)|(1<<21)|(3<<16)|(1<<15)|({gqr}<<12)",
-                        gqr = const $gqr, in("r3") &raw const value, out("f1") out,
+                        gqr = const $gqr, in("r3") &raw const data, out("f1") out,
                         options(nostack, readonly, preserves_flags),
                     );
                 }
