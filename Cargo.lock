@@ -36,6 +36,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ogc-aesnd"
+version = "0.1.0"
+dependencies = [
+ "ogc",
+ "ogc-hw",
+]
+
+[[package]]
 name = "ogc-asnd"
 version = "0.1.0"
 dependencies = [
