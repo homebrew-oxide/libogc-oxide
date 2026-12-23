@@ -871,9 +871,10 @@ impl Device {
         }
     }
 
-    /// Number of the service or file.
+    /// Number of the service or file. After a restart of the I/O processor every
+    /// request with it fails.
     pub fn fd(&self) -> Fd {
-        self.fd
+        **self
     }
 
     /// Whether the I/O processor has restarted since.
@@ -886,7 +887,8 @@ impl Deref for Device {
     type Target = Fd;
 
     fn deref(&self) -> &Fd {
-        &self.fd
+        // The number may stand for another service since the restart.
+        if self.is_stale() { &Fd(-1) } else { &self.fd }
     }
 }
 
@@ -1025,6 +1027,18 @@ mod tests {
         let table = frame.physical() + 32;
         assert_eq!(words(&frame)[..8], [7, 0, 5, 9, 2, 1, table, 0]);
         assert_eq!(words(&frame)[8..14], [from, 2, 0, 0, to, 40]);
+    }
+
+    #[test]
+    fn devices_lose_their_number_in_a_restart() {
+        let device = Device::new(5);
+        assert_eq!((device.fd(), *device), (Fd(5), Fd(5)));
+        let old = Device {
+            fd: Fd(5),
+            generation: device.generation.wrapping_sub(1),
+        };
+        assert_eq!((old.fd(), *old), (Fd(-1), Fd(-1)));
+        core::mem::forget(device);
     }
 
     #[test]
