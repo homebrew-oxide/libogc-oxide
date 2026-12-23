@@ -16,6 +16,10 @@ pub trait FifoSink {
     fn u16(&mut self, v: u16);
     fn u32(&mut self, v: u32);
     fn f32(&mut self, v: f32);
+
+    /// Waits until everything has left the processor. Runs at the end of
+    /// [`Gx::flush`](crate::Gx::flush).
+    fn sync(&mut self) {}
 }
 
 impl FifoSink for Vec<u8> {
@@ -55,5 +59,9 @@ impl<F: FifoSink + ?Sized> FifoSink for &mut F {
     #[inline]
     fn f32(&mut self, v: f32) {
         (**self).f32(v);
+    }
+
+    fn sync(&mut self) {
+        (**self).sync();
     }
 }

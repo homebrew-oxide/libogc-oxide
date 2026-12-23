@@ -18,18 +18,27 @@ struct Regs {
     log: Vec<String>,
 }
 
+impl PixelRegs for Regs {
+    fn pe(&self, reg: PeReg) -> u16 {
+        self.pe.get(&reg.offset()).copied().unwrap_or(0)
+    }
+    fn set_pe(&mut self, reg: PeReg, value: u16) {
+        self.pe.insert(reg.offset(), value);
+    }
+    fn efb(&self, offset: u32) -> u32 {
+        self.efb[&offset]
+    }
+    fn set_efb(&mut self, offset: u32, value: u32) {
+        self.efb.insert(offset, value);
+    }
+}
+
 impl GpRegs for Regs {
     fn cp(&self, reg: CpReg) -> u16 {
         self.cp.get(&reg.offset()).copied().unwrap_or(0)
     }
     fn set_cp(&mut self, reg: CpReg, value: u16) {
         self.cp.insert(reg.offset(), value);
-    }
-    fn pe(&self, reg: PeReg) -> u16 {
-        self.pe.get(&reg.offset()).copied().unwrap_or(0)
-    }
-    fn set_pe(&mut self, reg: PeReg, value: u16) {
-        self.pe.insert(reg.offset(), value);
     }
     fn pi(&self, reg: PiReg) -> u32 {
         self.pi.get(&reg.offset()).copied().unwrap_or(0)
@@ -48,12 +57,6 @@ impl GpRegs for Regs {
                 self.requests.get()
             }
         }
-    }
-    fn efb(&self, offset: u32) -> u32 {
-        self.efb[&offset]
-    }
-    fn set_efb(&mut self, offset: u32, value: u32) {
-        self.efb.insert(offset, value);
     }
     fn sync(&mut self) {}
     fn delay(&mut self, ticks: u32) {

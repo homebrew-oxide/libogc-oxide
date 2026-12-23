@@ -50,7 +50,7 @@ pub use list::{DisplayList, DisplayListOverflow, DisplayListSink};
 pub use mode::{adjust_for_overscan, y_scale_factor};
 pub use ogc_core::video::RenderMode;
 pub use perf::{VCacheCounters, XfRasCounters};
-pub use regs::{BoundingBox, CpReg, GpRegs, GpStatus, MiReg, PeReg, PiReg};
+pub use regs::{BoundingBox, CpReg, GpRegs, GpStatus, MiReg, PeReg, PiReg, PixelRegs};
 pub use sink::FifoSink;
 pub use tev::TevTexMap;
 pub use texture::{

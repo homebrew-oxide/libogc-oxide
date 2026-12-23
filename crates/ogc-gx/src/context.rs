@@ -357,6 +357,7 @@ impl<F: FifoSink> Gx<F> {
         self.send_dirty();
         self.finish_primitive();
         self.nops();
+        self.fifo.sync();
     }
 
     pub(crate) fn nops(&mut self) {

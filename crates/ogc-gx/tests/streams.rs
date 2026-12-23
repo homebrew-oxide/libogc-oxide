@@ -105,18 +105,27 @@ impl DrawDoneSignal for Signal {
 
 struct NoRegs;
 
+impl PixelRegs for NoRegs {
+    fn pe(&self, _: PeReg) -> u16 {
+        unreachable!()
+    }
+    fn set_pe(&mut self, _: PeReg, _: u16) {
+        unreachable!()
+    }
+    fn efb(&self, _: u32) -> u32 {
+        unreachable!()
+    }
+    fn set_efb(&mut self, _: u32, _: u32) {
+        unreachable!()
+    }
+}
+
 impl GpRegs for NoRegs {
     fn cp(&self, _: CpReg) -> u16 {
         unreachable!()
     }
     fn set_cp(&mut self, reg: CpReg, _: u16) {
         assert_eq!(reg, CpReg::PerfSelect);
-    }
-    fn pe(&self, _: PeReg) -> u16 {
-        unreachable!()
-    }
-    fn set_pe(&mut self, _: PeReg, _: u16) {
-        unreachable!()
     }
     fn pi(&self, _: PiReg) -> u32 {
         unreachable!()
@@ -125,12 +134,6 @@ impl GpRegs for NoRegs {
         unreachable!()
     }
     fn mi(&self, _: MiReg) -> u16 {
-        unreachable!()
-    }
-    fn efb(&self, _: u32) -> u32 {
-        unreachable!()
-    }
-    fn set_efb(&mut self, _: u32, _: u32) {
         unreachable!()
     }
     fn sync(&mut self) {}

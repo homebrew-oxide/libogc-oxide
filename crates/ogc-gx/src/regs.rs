@@ -158,52 +158,16 @@ const fn efb_offset(x: u16, y: u16) -> u32 {
 
 const EFB_Z: u32 = 0x40_0000;
 
-/// Access to the memory mapped registers of the graphics processor.
+/// Access to the pixel engine and the embedded framebuffer, which can't reach main memory.
 ///
 /// Implement the methods without a body for the hardware. The others build on them.
-pub trait GpRegs {
-    fn cp(&self, reg: CpReg) -> u16;
-    fn set_cp(&mut self, reg: CpReg, value: u16);
+pub trait PixelRegs {
     fn pe(&self, reg: PeReg) -> u16;
     fn set_pe(&mut self, reg: PeReg, value: u16);
-    fn pi(&self, reg: PiReg) -> u32;
-    fn set_pi(&mut self, reg: PiReg, value: u32);
-    fn mi(&self, reg: MiReg) -> u16;
-
     /// Reads the embedded framebuffer, `offset` is relative to physical address 0x08000000.
     fn efb(&self, offset: u32) -> u32;
     /// Writes the embedded framebuffer, `offset` is relative to physical address 0x08000000.
     fn set_efb(&mut self, offset: u32, value: u32);
-
-    /// Waits until all register writes are done (`sync`).
-    fn sync(&mut self);
-    /// Waits for a number of time base ticks.
-    fn delay(&mut self, ticks: u32);
-    /// Waits until the write gather pipe is empty and points it at the FIFO again.
-    fn reset_write_gather_pipe(&mut self);
-
-    /// Reads a 32 bit value from its low and high half.
-    fn cp32(&self, (lo, hi): (CpReg, CpReg)) -> u32 {
-        u32::from(self.cp(hi)) << 16 | u32::from(self.cp(lo))
-    }
-
-    /// Writes a 32 bit value to its low and high half.
-    fn set_cp32(&mut self, (lo, hi): (CpReg, CpReg), value: u32) {
-        self.set_cp(lo, value as u16);
-        self.set_cp(hi, (value >> 16) as u16);
-    }
-
-    #[doc(alias = "GX_GetGPStatus")]
-    fn gp_status(&self) -> GpStatus {
-        let status = self.cp(CpReg::Status);
-        GpStatus {
-            over_high: status & 0x01 != 0,
-            under_low: status & 0x02 != 0,
-            read_idle: status & 0x04 != 0,
-            command_idle: status & 0x08 != 0,
-            breakpoint: status & 0x10 != 0,
-        }
-    }
 
     /// Returns the last token that the graphics processor reached.
     #[doc(alias = "GX_GetDrawSync")]
@@ -218,31 +182,6 @@ pub trait GpRegs {
             bottom: self.pe(PeReg::BoxBottom),
             left: self.pe(PeReg::BoxLeft),
             right: self.pe(PeReg::BoxRight),
-        }
-    }
-
-    /// Clears the performance counters.
-    #[doc(alias = "GX_ClearGPMetric")]
-    fn clear_gp_metric(&mut self) {
-        self.set_cp(CpReg::Clear, 4);
-    }
-
-    #[doc(alias = "GX_ReadXfRasMetric")]
-    fn xf_ras_metric(&self) -> XfRasCounters {
-        XfRasCounters {
-            ras_busy: self.cp32(CpReg::COUNTER0),
-            clocks: self.cp32(CpReg::COUNTER1),
-            xf_wait_in: self.cp32(CpReg::COUNTER2),
-            xf_wait_out: self.cp32(CpReg::COUNTER3),
-        }
-    }
-
-    #[doc(alias = "GX_ReadVCacheMetric")]
-    fn vcache_metric(&self) -> VCacheCounters {
-        VCacheCounters {
-            check: self.cp32(CpReg::VCACHE_CHECK),
-            miss: self.cp32(CpReg::VCACHE_MISS),
-            stall: self.cp32(CpReg::VCACHE_STALL),
         }
     }
 
@@ -313,6 +252,75 @@ pub trait GpRegs {
     fn peek_z(&self, x: u16, y: u16) -> u32 {
         self.efb(EFB_Z | efb_offset(x, y))
     }
+}
+
+/// Access to the memory mapped registers of the graphics processor.
+///
+/// Implement the methods without a body for the hardware. The others build on them.
+///
+/// The registers hold the addresses of the FIFO, so an implementation for real hardware needs an
+/// `unsafe` constructor.
+pub trait GpRegs: PixelRegs {
+    fn cp(&self, reg: CpReg) -> u16;
+    fn set_cp(&mut self, reg: CpReg, value: u16);
+    fn pi(&self, reg: PiReg) -> u32;
+    fn set_pi(&mut self, reg: PiReg, value: u32);
+    fn mi(&self, reg: MiReg) -> u16;
+
+    /// Waits until all register writes are done (`sync`).
+    fn sync(&mut self);
+    /// Waits for a number of time base ticks.
+    fn delay(&mut self, ticks: u32);
+    /// Waits until the write gather pipe is empty and points it at the FIFO again.
+    fn reset_write_gather_pipe(&mut self);
+
+    /// Reads a 32 bit value from its low and high half.
+    fn cp32(&self, (lo, hi): (CpReg, CpReg)) -> u32 {
+        u32::from(self.cp(hi)) << 16 | u32::from(self.cp(lo))
+    }
+
+    /// Writes a 32 bit value to its low and high half.
+    fn set_cp32(&mut self, (lo, hi): (CpReg, CpReg), value: u32) {
+        self.set_cp(lo, value as u16);
+        self.set_cp(hi, (value >> 16) as u16);
+    }
+
+    #[doc(alias = "GX_GetGPStatus")]
+    fn gp_status(&self) -> GpStatus {
+        let status = self.cp(CpReg::Status);
+        GpStatus {
+            over_high: status & 0x01 != 0,
+            under_low: status & 0x02 != 0,
+            read_idle: status & 0x04 != 0,
+            command_idle: status & 0x08 != 0,
+            breakpoint: status & 0x10 != 0,
+        }
+    }
+
+    /// Clears the performance counters.
+    #[doc(alias = "GX_ClearGPMetric")]
+    fn clear_gp_metric(&mut self) {
+        self.set_cp(CpReg::Clear, 4);
+    }
+
+    #[doc(alias = "GX_ReadXfRasMetric")]
+    fn xf_ras_metric(&self) -> XfRasCounters {
+        XfRasCounters {
+            ras_busy: self.cp32(CpReg::COUNTER0),
+            clocks: self.cp32(CpReg::COUNTER1),
+            xf_wait_in: self.cp32(CpReg::COUNTER2),
+            xf_wait_out: self.cp32(CpReg::COUNTER3),
+        }
+    }
+
+    #[doc(alias = "GX_ReadVCacheMetric")]
+    fn vcache_metric(&self) -> VCacheCounters {
+        VCacheCounters {
+            check: self.cp32(CpReg::VCACHE_CHECK),
+            miss: self.cp32(CpReg::VCACHE_MISS),
+            stall: self.cp32(CpReg::VCACHE_STALL),
+        }
+    }
 
     /// Handles the pixel engine's token interrupt.
     fn handle_token_interrupt(&mut self, events: &mut impl GpEvents)
@@ -333,7 +341,7 @@ pub trait GpRegs {
     }
 }
 
-fn set_color_mode<R: GpRegs + ?Sized>(regs: &mut R, change: impl FnOnce(&mut u32)) {
+fn set_color_mode<R: PixelRegs + ?Sized>(regs: &mut R, change: impl FnOnce(&mut u32)) {
     let mut mode = regs.pe(PeReg::ColorMode).into();
     change(&mut mode);
     regs.set_pe(PeReg::ColorMode, mode as u16);

@@ -510,14 +510,7 @@ impl<T: GpThread> GpFifo<T> {
         // Pushes a partial command out of the pipe, it must not end up at the new start.
         gx.finish_primitive();
         gx.nops();
-        if self.console == Console::Wii && self.gp.is_some() {
-            wait_for_pixel_engine(regs);
-        }
-        regs.set_pi(PiReg::GpReset, 1);
-        regs.delay(50);
-        regs.set_pi(PiReg::GpReset, 0);
-        regs.delay(5);
-
+        self.reset(regs);
         if self.gp.is_none() {
             return;
         }
@@ -529,6 +522,25 @@ impl<T: GpThread> GpFifo<T> {
         }
         gx.st.vat_dirty = 0xff;
         gx.st.dirty |= dirty::VCD | dirty::VAT;
+    }
+
+    /// Stops the graphics processor for good and drops all commands, so that the FIFO memory can be
+    /// used for something else.
+    pub fn stop(&mut self, regs: &mut impl GpRegs) {
+        self.reset(regs);
+        self.detach_gp_fifo(regs);
+        self.detach_cpu_fifo();
+    }
+
+    #[doc(alias = "__GX_Abort")]
+    fn reset(&self, regs: &mut impl GpRegs) {
+        if self.console == Console::Wii && self.gp.is_some() {
+            wait_for_pixel_engine(regs);
+        }
+        regs.set_pi(PiReg::GpReset, 1);
+        regs.delay(50);
+        regs.set_pi(PiReg::GpReset, 0);
+        regs.delay(5);
     }
 
     fn drop_commands(&mut self, regs: &mut impl GpRegs) {
