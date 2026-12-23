@@ -6,8 +6,13 @@ edition.workspace = true
 license = "GPL-3.0-or-later WITH Classpath-exception-2.0 AND Zlib"
 repository.workspace = true
 
+[features]
+# Adds the pads of a running Wii.
+wii = ["dep:ogc", "ogc/wii", "ogc-bt/wii"]
+
 [dependencies]
 bitflags.workspace = true
 libm = "0.2"
+ogc = { workspace = true, optional = true }
 ogc-bt.workspace = true
 ogc-core.workspace = true

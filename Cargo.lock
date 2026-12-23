@@ -40,6 +40,7 @@ name = "ogc-bt"
 version = "0.1.0"
 dependencies = [
  "bitflags",
+ "ogc",
 ]
 
 [[package]]
@@ -115,6 +116,7 @@ version = "0.1.0"
 dependencies = [
  "bitflags",
  "libm",
+ "ogc",
  "ogc-bt",
  "ogc-core",
 ]

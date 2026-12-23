@@ -9,6 +9,8 @@
 //! what happened. Drain the events after every packet, because some of them ask
 //! for an answer.
 //!
+//! The feature `wii` adds the transport for the controller in the console.
+//!
 //! Every packet from the air is untrusted. Broken ones are dropped with an error
 //! and leave the stack in a working state.
 
@@ -27,6 +29,8 @@ pub mod l2cap;
 mod reader;
 mod stack;
 pub mod transport;
+#[cfg(feature = "wii")]
+pub mod usb;
 
 pub use address::Address;
 pub use error::Error;

@@ -6,5 +6,10 @@ edition.workspace = true
 license = "BSD-3-Clause AND Zlib"
 repository.workspace = true
 
+[features]
+# Adds the connection to the controller in the Wii.
+wii = ["dep:ogc", "ogc/wii"]
+
 [dependencies]
 bitflags.workspace = true
+ogc = { workspace = true, optional = true }

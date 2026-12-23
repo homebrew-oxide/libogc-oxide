@@ -7,8 +7,11 @@
 //! collects their reports. It does no input or output of its own: packets from
 //! the controller go in with [`Wpad::handle_event`] and [`Wpad::handle_acl`],
 //! packets to the controller go to the [`Transport`], and two timers drive
-//! [`Wpad::tick`] and [`Wpad::tick_sound`].
+//! [`Wpad::tick`] and [`Wpad::tick_sound`]. On a Wii, `Pads` from the feature
+//! `wii` does all of that in a thread.
 
+#[cfg(feature = "wii")]
+mod console;
 mod data;
 
 use alloc::collections::VecDeque;
@@ -25,6 +28,8 @@ use ogc_core::sysconf::{PadDevice, PadDevices, PadGuest, PadGuests, SensorBar};
 use crate::speaker::CHUNK_LEN;
 use crate::{Contents, Event, ExpansionKind, Leds, Options, Remote, SensorBarPosition, State};
 
+#[cfg(feature = "wii")]
+pub use console::Pads;
 pub use data::{PadButtons, PadData, Thresholds};
 
 const DEFAULT_QUEUE_LEN: usize = 16;
