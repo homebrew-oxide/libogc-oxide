@@ -67,6 +67,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ogc-di"
+version = "0.1.0"
+dependencies = [
+ "ogc",
+]
+
+[[package]]
 name = "ogc-gu"
 version = "0.1.0"
 dependencies = [

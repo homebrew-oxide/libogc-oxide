@@ -336,10 +336,27 @@ pub fn buffer_of(data: &[u8]) -> DmaBuf {
     buf
 }
 
+/// Input of [`Fd::ioctlv_with`].
+#[derive(Clone, Copy, Debug)]
+pub enum Input<'a> {
+    Data(&'a [u8]),
+    /// No data, where the service expects this many bytes or nothing.
+    Missing(u32),
+}
+
+impl<'a> Input<'a> {
+    fn data(self) -> &'a [u8] {
+        match self {
+            Input::Data(data) => data,
+            Input::Missing(_) => &[],
+        }
+    }
+}
+
 /// Waits for the answer to a request with buffers of the caller.
 #[doc(alias = "__ipc_syncrequest")]
 #[track_caller]
-fn call(call: Call, fd: i32, inputs: &[&[u8]], outputs: &mut [&mut [u8]]) -> Result<u32> {
+fn call(call: Call, fd: i32, inputs: &[Input<'_>], outputs: &mut [&mut [u8]]) -> Result<u32> {
     kernel::assert_can_block();
     let head = message_size(call, inputs.len() + outputs.len());
     let is_aligned = |data: &[u8]| data.as_ptr().addr().is_multiple_of(cache::LINE);
@@ -349,6 +366,7 @@ fn call(call: Call, fd: i32, inputs: &[&[u8]], outputs: &mut [&mut [u8]]) -> Res
     let size = head
         + inputs
             .iter()
+            .map(|input| input.data())
             .filter(|d| !is_aligned(d))
             .map(|d| copied(d.len()))
             .sum::<usize>()
@@ -374,7 +392,11 @@ fn call(call: Call, fd: i32, inputs: &[&[u8]], outputs: &mut [&mut [u8]]) -> Res
     };
     let input_spans: Vec<Span> = inputs
         .iter()
-        .map(|data| {
+        .map(|input| {
+            let data = match *input {
+                Input::Data(data) => data,
+                Input::Missing(len) => return Span { address: 0, len },
+            };
             if is_aligned(data) {
                 cache::flush_slice(data);
                 return Span::of(data);
@@ -626,7 +648,7 @@ impl Fd {
     /// Writes bytes and returns how many were written.
     #[doc(alias = "IOS_Write")]
     pub fn write(self, data: &[u8]) -> Result<u32> {
-        call(Call::Write, self.0, &[data], &mut [])
+        call(Call::Write, self.0, &[Input::Data(data)], &mut [])
     }
 
     /// Same as [`write`](Self::write) as a request.
@@ -664,7 +686,12 @@ impl Fd {
     #[doc(alias = "IOS_Ioctl")]
     #[allow(unsafe_code)]
     pub unsafe fn ioctl(self, command: u32, input: &[u8], output: &mut [u8]) -> Result<u32> {
-        call(Call::Ioctl(command), self.0, &[input], &mut [output])
+        call(
+            Call::Ioctl(command),
+            self.0,
+            &[Input::Data(input)],
+            &mut [output],
+        )
     }
 
     /// Same as [`ioctl`](Self::ioctl) as a request.
@@ -701,6 +728,22 @@ impl Fd {
         self,
         command: u32,
         inputs: &[&[u8]],
+        outputs: &mut [&mut [u8]],
+    ) -> Result<u32> {
+        let inputs: Vec<Input<'_>> = inputs.iter().copied().map(Input::Data).collect();
+        call(Call::Ioctlv(command), self.0, &inputs, outputs)
+    }
+
+    /// Same as [`ioctlv`](Self::ioctlv) for commands with optional inputs.
+    ///
+    /// # Safety
+    ///
+    /// Same as [`ioctl`](Self::ioctl).
+    #[allow(unsafe_code)]
+    pub unsafe fn ioctlv_with(
+        self,
+        command: u32,
+        inputs: &[Input<'_>],
         outputs: &mut [&mut [u8]],
     ) -> Result<u32> {
         call(Call::Ioctlv(command), self.0, inputs, outputs)

@@ -6,6 +6,7 @@ members = [
     "crates/ogc-bt",
     "crates/ogc-core",
     "crates/ogc-debug",
+    "crates/ogc-di",
     "crates/ogc-gu",
     "crates/ogc-gx",
     "crates/ogc-hw",
@@ -35,7 +36,6 @@ ogc-debug = { path = "crates/ogc-debug" }
 ogc-gu = { path = "crates/ogc-gu" }
 ogc-gx = { path = "crates/ogc-gx" }
 ogc-hw = { path = "crates/ogc-hw" }
-ogc-iso9660 = { path = "crates/ogc-iso9660" }
 ogc-lwip = { path = "crates/ogc-lwip" }
 ogc-tpl = { path = "crates/ogc-tpl" }
 
