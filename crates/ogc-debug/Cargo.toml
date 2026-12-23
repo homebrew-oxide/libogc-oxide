@@ -1,0 +1,11 @@
+[package]
+name = "ogc-debug"
+description = "GDB stub for the GameCube and Wii"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ogc-hw.workspace = true
+ogc-lwip.workspace = true

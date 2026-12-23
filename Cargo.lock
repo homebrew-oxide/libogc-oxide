@@ -41,6 +41,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ogc-debug"
+version = "0.1.0"
+dependencies = [
+ "ogc-hw",
+ "ogc-lwip",
+]
+
+[[package]]
 name = "ogc-gu"
 version = "0.1.0"
 dependencies = [
