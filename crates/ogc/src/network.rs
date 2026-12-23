@@ -214,8 +214,8 @@ fn start() -> Result<Device> {
     }
     drop(request);
 
+    ioctl(device.fd(), command::STARTUP, &[], &mut [])?;
     for _ in 0..=100 {
-        ioctl(device.fd(), command::STARTUP, &[], &mut [])?;
         if host_id(device.fd()).is_some() {
             return Ok(device);
         }
