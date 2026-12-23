@@ -136,7 +136,7 @@ impl Drop for Framebuffer {
         let physical = Some(self.physical());
         let shown = STATE.with(|s| {
             s.as_ref()
-                .is_some_and(|s| s.current == physical || s.next == physical)
+                .is_some_and(|s| [s.current, s.next, s.encoder.framebuffer()].contains(&physical))
         });
         if shown {
             // The interface keeps reading the memory, so it cannot be used again.
@@ -283,10 +283,7 @@ pub unsafe fn set_next_address(physical: u32) {
 }
 
 fn set_next(physical: u32) {
-    with(|s| {
-        s.encoder.set_framebuffer(physical);
-        s.next = Some(physical);
-    });
+    with(|s| s.encoder.set_framebuffer(physical));
 }
 
 /// Shows a frame buffer right away.
@@ -295,8 +292,7 @@ pub fn set_framebuffer(framebuffer: &Framebuffer) {
     with(|s| {
         s.encoder.set_framebuffer(framebuffer.physical());
         write(s.encoder.framebuffer_registers());
-        s.next = Some(framebuffer.physical());
-        s.current = s.next;
+        s.current = Some(framebuffer.physical());
     });
 }
 
@@ -306,7 +302,7 @@ pub fn current_framebuffer() -> Option<u32> {
     with(|s| s.current)
 }
 
-/// Physical address of the frame buffer that was set last.
+/// Physical address of the frame buffer that the last [`flush`] made ready.
 #[doc(alias = "VIDEO_GetNextFramebuffer")]
 pub fn next_framebuffer() -> Option<u32> {
     with(|s| s.next)
@@ -315,7 +311,10 @@ pub fn next_framebuffer() -> Option<u32> {
 /// Makes all changes take effect at the next retrace.
 #[doc(alias = "VIDEO_Flush")]
 pub fn flush() {
-    with(|s| s.encoder.flush());
+    with(|s| {
+        s.encoder.flush();
+        s.next = s.encoder.framebuffer();
+    });
 }
 
 /// Blanks the screen or shows the picture.
@@ -624,5 +623,14 @@ mod tests {
         assert_eq!(scan_mode(), ScanMode::Progressive);
         assert_eq!((reg(14).read(), reg(15).read()), (0x12, 0x3440));
         assert_eq!(retrace_count(), 1);
+
+        // Another choice without a flush does not get on screen.
+        set_next(0x0020_0000);
+        flush();
+        set_next(0x0030_0000);
+        on_retrace(Irq::PiVi);
+        assert_eq!(current_framebuffer(), Some(0x0020_0000));
+        assert_eq!(next_framebuffer(), Some(0x0020_0000));
+        assert_eq!((reg(14).read(), reg(15).read()), (0x20, 0));
     }
 }
