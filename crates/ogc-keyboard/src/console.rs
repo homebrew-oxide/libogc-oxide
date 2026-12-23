@@ -151,9 +151,10 @@ impl Connection {
         };
         connection.use_boot_protocol()?;
 
-        connection.set_leds(Leds::all())?;
+        // A keyboard without lights works as well.
+        let _ = connection.set_leds(Leds::all());
         thread::sleep(Duration::from_millis(200));
-        connection.set_leds(Leds::empty())?;
+        let _ = connection.set_leds(Leds::empty());
 
         let weak = Arc::downgrade(&connection.input);
         connection.input.device.on_removal(move |_| {
@@ -223,7 +224,6 @@ impl Connection {
             }
             if leds != keyboard.leds() {
                 leds = keyboard.leds();
-                // A keyboard without lights works as well.
                 let _ = self.set_leds(leds);
             }
             shared.wait(SEARCH_INTERVAL, || {
