@@ -5,6 +5,7 @@ members = [
     "crates/ogc-gu",
     "crates/ogc-gx",
     "crates/ogc-hw",
+    "crates/ogc-tpl",
 ]
 
 [workspace.package]
@@ -19,6 +20,7 @@ ogc-core = { path = "crates/ogc-core" }
 ogc-gu = { path = "crates/ogc-gu" }
 ogc-gx = { path = "crates/ogc-gx" }
 ogc-hw = { path = "crates/ogc-hw" }
+ogc-tpl = { path = "crates/ogc-tpl" }
 
 [profile.dev]
 panic = "abort"
