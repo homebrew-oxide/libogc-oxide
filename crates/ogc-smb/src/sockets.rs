@@ -2,7 +2,16 @@
 // SPDX-FileCopyrightText: Copyright softdev
 // SPDX-FileContributor: Modified by Tantric and rodries
 
-//! The sockets of the system library.
+//! The sockets of the system library, and shares as devices of its module `fs`.
+
+use alloc::string::String;
+use alloc::vec::Vec;
+use core::time::Duration;
+
+use ogc::sync::Mutex;
+use ogc::{fs, thread};
+
+use crate::{Attributes, Login, Share};
 
 #[cfg(not(feature = "wii"))]
 mod console {
@@ -14,6 +23,9 @@ mod console {
     use ogc::lwip::{self, Shared, Socket, Sockets, Stack};
 
     use crate::{Error, Network, Stream};
+
+    /// The network of the console.
+    pub type ConsoleNetwork = bba::Network;
 
     /// Only takes numeric addresses, because the stack does not look names up.
     impl Network for bba::Network {
@@ -185,3 +197,77 @@ mod console {
 }
 
 pub use console::*;
+
+/// Shares whose data a thread writes.
+struct Watched {
+    names: Vec<String>,
+    has_thread: bool,
+}
+
+static WATCHED: Mutex<Watched> = Mutex::new(Watched {
+    names: Vec::new(),
+    has_thread: false,
+});
+
+/// Time that data waits for at least before the thread writes it.
+const IDLE: Duration = Duration::from_millis(500);
+
+/// Writes the data that waits, as long as there are shares.
+#[doc(alias = "process_cache_thread")]
+fn write_idle_data() {
+    loop {
+        thread::sleep(IDLE);
+        let mut watched = WATCHED.lock();
+        watched
+            .names
+            .retain(|name| with(name, Share::flush_idle).is_ok());
+        if watched.names.is_empty() {
+            watched.has_thread = false;
+            return;
+        }
+    }
+}
+
+fn with<T>(name: &str, action: impl FnOnce(&mut Share<ConsoleNetwork>) -> T) -> fs::Result<T> {
+    fs::with(name, action)
+}
+
+/// Connects to a share and mounts it, usually as `smb`. Paths then start with that
+/// name, as in `smb:/games/list.txt`.
+///
+/// A thread writes data that waits for about a second.
+#[doc(alias = "smbInit")]
+#[doc(alias = "smbInitDevice")]
+pub fn mount(name: &str, network: ConsoleNetwork, login: Login) -> fs::Result {
+    fs::mount(name, Share::new(network, login)?)?;
+    let mut watched = WATCHED.lock();
+    if !watched.names.iter().any(|other| other == name) {
+        watched.names.push(name.into());
+    }
+    if !core::mem::replace(&mut watched.has_thread, true) {
+        thread::spawn(write_idle_data);
+    }
+    Ok(())
+}
+
+/// Removes a share, and reports errors of data that waited. The connection ends when
+/// the last open file is closed.
+#[doc(alias = "smbClose")]
+pub fn unmount(name: &str) -> fs::Result {
+    let written = with(name, Share::flush)?;
+    fs::unmount(name)?;
+    written
+}
+
+/// Makes sure that the server of a share still answers, and connects again if not.
+#[doc(alias = "smbCheckConnection")]
+pub fn check_connection(name: &str) -> fs::Result {
+    Ok(with(name, Share::check_connection)??)
+}
+
+/// Chooses which entries the directory lists of a share contain, see
+/// [`Client::search`](crate::Client::search).
+#[doc(alias = "smbSetSearchFlags")]
+pub fn set_search_attributes(name: &str, attributes: Attributes) -> fs::Result {
+    with(name, |share| share.set_search_attributes(attributes))
+}

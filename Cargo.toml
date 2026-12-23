@@ -34,6 +34,7 @@ repository = "https://github.com/DevYukine/libogc-oxide"
 bitflags = "2"
 ogc = { path = "crates/ogc" }
 ogc-aesnd = { path = "crates/ogc-aesnd" }
+ogc-asnd = { path = "crates/ogc-asnd" }
 ogc-bt = { path = "crates/ogc-bt" }
 ogc-core = { path = "crates/ogc-core" }
 ogc-debug = { path = "crates/ogc-debug" }

@@ -57,6 +57,8 @@ pub struct Server {
     /// Commands in the order of their arrival.
     pub log: Vec<u8>,
     pub connections: usize,
+    /// How the last file was opened.
+    pub access: u16,
     /// Changes the frames that go to the client.
     pub tamper: Tamper,
     files: BTreeMap<u16, String>,
@@ -150,6 +152,7 @@ impl Server {
             chunk: 1000,
             log: Vec::new(),
             connections: 0,
+            access: 0,
             tamper: Box::new(|_| {}),
             files: BTreeMap::new(),
             found: VecDeque::new(),
@@ -270,7 +273,7 @@ impl Server {
                 assert_eq!(input.u32(), 0xff);
                 assert_eq!(input.u16(), 0);
                 let access = input.u16();
-                assert_eq!(access, 0x42);
+                self.access = access;
                 assert_eq!([input.u16(), input.u16()], [6, 0]);
                 assert_eq!(input.u32(), 0);
                 let mode = input.u16();
@@ -289,7 +292,7 @@ impl Server {
                     }
                     None => return Err(BAD_FILE),
                 }
-                let id = 0x4000 + self.files.len() as u16;
+                let id = self.files.last_key_value().map_or(0x4000, |(id, _)| id + 1);
                 self.files.insert(id, path);
                 let mut body = vec![15];
                 body.extend(words(&[0xff, 0, id]));

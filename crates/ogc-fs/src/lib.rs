@@ -104,7 +104,7 @@ pub enum EntryKind {
     Unknown,
 }
 
-/// Seconds since 1970.
+/// Seconds since 1970, in the time zone that the device uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TimeStamps {
     pub created: u64,

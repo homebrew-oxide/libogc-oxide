@@ -31,6 +31,11 @@ impl Status {
     pub(crate) fn is_end_of_search(self) -> bool {
         self.is(18, 0x8000_0006)
     }
+
+    /// Whether the server does not know the file, as after it restarted.
+    pub(crate) fn is_bad_handle(self) -> bool {
+        self.is(6, 0xc000_0008)
+    }
 }
 
 impl fmt::Display for Status {
@@ -104,3 +109,100 @@ impl fmt::Display for Error {
 }
 
 impl core::error::Error for Error {}
+
+impl From<Status> for ogc_fs::Error {
+    fn from(status: Status) -> Self {
+        const DOS: u8 = 1;
+        const HARDWARE: u8 = 3;
+        match status {
+            Status::Dos {
+                class: DOS,
+                code: 2 | 3,
+            }
+            | Status::Nt(0xc000_000f | 0xc000_0034 | 0xc000_003a) => Self::NotFound,
+            Status::Dos {
+                class: DOS,
+                code: 5 | 32,
+            }
+            | Status::Nt(0xc000_0022 | 0xc000_0043) => Self::PermissionDenied,
+            Status::Dos {
+                class: HARDWARE,
+                code: 19,
+            }
+            | Status::Nt(0xc000_00a2) => Self::ReadOnly,
+            Status::Dos {
+                class: DOS | HARDWARE,
+                code: 39 | 112,
+            }
+            | Status::Nt(0xc000_0044 | 0xc000_007f) => Self::NoSpace,
+            Status::Dos {
+                class: DOS,
+                code: 80 | 183,
+            }
+            | Status::Nt(0xc000_0035) => Self::AlreadyExists,
+            Status::Dos {
+                class: DOS,
+                code: 123,
+            }
+            | Status::Nt(0xc000_0033) => Self::InvalidPath,
+            Status::Dos {
+                class: DOS,
+                code: 145,
+            }
+            | Status::Nt(0xc000_0101) => Self::DirectoryNotEmpty,
+            Status::Dos {
+                class: DOS,
+                code: 267,
+            }
+            | Status::Nt(0xc000_0103) => Self::NotADirectory,
+            Status::Nt(0xc000_00ba) => Self::IsADirectory,
+            Status::Nt(status) => Self::System(status as i32),
+            Status::Dos { class, code } => Self::System(i32::from(class) << 16 | i32::from(code)),
+        }
+    }
+}
+
+impl From<Error> for ogc_fs::Error {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::Refused(status) => status.into(),
+            Error::InvalidPath => Self::InvalidPath,
+            Error::InvalidLogin => Self::InvalidInput,
+            _ => Self::Io,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ogc_fs::Error;
+
+    use super::Status;
+
+    #[test]
+    fn both_kinds_of_codes_have_the_same_meaning() {
+        for (code, status, error) in [
+            (2, 0xc000_0034, Error::NotFound),
+            (3, 0xc000_003a, Error::NotFound),
+            (5, 0xc000_0022, Error::PermissionDenied),
+            (32, 0xc000_0043, Error::PermissionDenied),
+            (80, 0xc000_0035, Error::AlreadyExists),
+            (112, 0xc000_007f, Error::NoSpace),
+            (123, 0xc000_0033, Error::InvalidPath),
+            (145, 0xc000_0101, Error::DirectoryNotEmpty),
+            (267, 0xc000_0103, Error::NotADirectory),
+        ] {
+            assert_eq!(Error::from(Status::Dos { class: 1, code }), error);
+            assert_eq!(Error::from(Status::Nt(status)), error);
+        }
+        // The same numbers mean something else in other classes.
+        let status = Status::Dos { class: 2, code: 2 };
+        assert_eq!(Error::from(status), Error::System(0x2_0002));
+        let status = Status::Dos { class: 3, code: 19 };
+        assert_eq!(Error::from(status), Error::ReadOnly);
+        assert_eq!(
+            Error::from(Status::Nt(0xc000_0001)),
+            Error::System(-0x3fff_ffff)
+        );
+    }
+}

@@ -15,3 +15,4 @@ wii = ["ogc", "ogc/wii"]
 [dependencies]
 bitflags.workspace = true
 ogc = { workspace = true, optional = true }
+ogc-fs.workspace = true

@@ -41,6 +41,7 @@ fn write_and_read(net: &Net) {
         "saves/game.sav"
     };
     let file = open(&mut client, path, OpenMode::CREATE).unwrap();
+    assert_eq!(net.0.borrow().access, 0x42);
     let data = pattern(200_000);
     assert_eq!(client.write(&file, 0, &data), Ok(data.len()));
     assert_eq!(client.write(&file, 5, b"hello"), Ok(5));
