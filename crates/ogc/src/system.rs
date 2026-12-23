@@ -235,6 +235,20 @@ pub fn ignore_power_button(time: core::time::Duration) {
     buttons::ignore_power(time);
 }
 
+/// Turns the lights of the sensor bar on or off.
+#[doc(alias = "wiiuse_sensorbar_enable")]
+#[doc(alias = "__wiiuse_sensorbar_enable")]
+#[cfg(feature = "wii")]
+pub fn set_sensor_bar(on: bool) {
+    // SAFETY: these registers only drive the pins of the console.
+    #[allow(unsafe_code)]
+    const PINS: Block = unsafe { Block::new(0x0d00_00c0) };
+    const SENSOR_BAR: u32 = 0x100;
+    let _guard = interrupt::disable();
+    PINS.word(0)
+        .modify(|v| v & !SENSOR_BAR | if on { SENSOR_BAR } else { 0 });
+}
+
 /// How to leave the program.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reset {
