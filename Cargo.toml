@@ -6,6 +6,7 @@ members = [
     "crates/ogc-gu",
     "crates/ogc-gx",
     "crates/ogc-hw",
+    "crates/ogc-lwip",
     "crates/ogc-tpl",
     "examples/hello",
     "examples/triangle",
@@ -24,6 +25,7 @@ ogc-core = { path = "crates/ogc-core" }
 ogc-gu = { path = "crates/ogc-gu" }
 ogc-gx = { path = "crates/ogc-gx" }
 ogc-hw = { path = "crates/ogc-hw" }
+ogc-lwip = { path = "crates/ogc-lwip" }
 ogc-tpl = { path = "crates/ogc-tpl" }
 
 [profile.dev]
