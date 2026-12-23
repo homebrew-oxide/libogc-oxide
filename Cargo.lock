@@ -142,6 +142,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ogc-mad"
+version = "0.1.0"
+dependencies = [
+ "bitflags",
+ "ogc",
+ "ogc-asnd",
+]
+
+[[package]]
 name = "ogc-modplay"
 version = "0.1.0"
 dependencies = [

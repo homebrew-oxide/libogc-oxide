@@ -15,6 +15,7 @@ members = [
     "crates/ogc-iso9660",
     "crates/ogc-keyboard",
     "crates/ogc-lwip",
+    "crates/ogc-mad",
     "crates/ogc-modplay",
     "crates/ogc-sd",
     "crates/ogc-smb",

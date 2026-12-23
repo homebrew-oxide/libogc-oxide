@@ -1,0 +1,18 @@
+[package]
+name = "ogc-mad"
+description = "MPEG audio decoder for layers I, II and III"
+version.workspace = true
+edition.workspace = true
+license = "GPL-2.0-or-later"
+repository.workspace = true
+
+[features]
+# Adds a player that uses the mixer of ogc-asnd on a GameCube.
+asnd = ["dep:ogc", "dep:ogc-asnd"]
+# The same on a Wii.
+wii = ["asnd", "ogc/wii", "ogc-asnd/wii"]
+
+[dependencies]
+bitflags.workspace = true
+ogc = { workspace = true, optional = true }
+ogc-asnd = { workspace = true, optional = true }
