@@ -64,12 +64,20 @@ impl Slot {
 #[doc(alias = "cardcallback")]
 pub type RemovalCallback = fn(Slot);
 
+/// Progress of an erase or write.
+#[derive(Clone, Copy)]
+enum Operation {
+    None,
+    Running,
+    /// The status that the card had at the end.
+    Done(Result<u8>),
+}
+
 /// What interrupt handlers tell the thread that uses a card.
 struct Watch {
     queue: WaitQueue,
     is_mounted: AtomicBool,
-    /// The card finished an operation.
-    is_done: AtomicBool,
+    operation: IrqCell<Operation>,
     is_removed: AtomicBool,
     /// The file system on the card is changing.
     is_changing: AtomicBool,
@@ -80,7 +88,7 @@ static WATCHES: [Watch; 2] = [const {
     Watch {
         queue: WaitQueue::new(),
         is_mounted: AtomicBool::new(false),
-        is_done: AtomicBool::new(false),
+        operation: IrqCell::new(Operation::None),
         is_removed: AtomicBool::new(false),
         is_changing: AtomicBool::new(false),
         on_removal: IrqCell::new(None),
@@ -88,11 +96,14 @@ static WATCHES: [Watch; 2] = [const {
 }; 2];
 
 impl Watch {
-    /// Sleeps until the card finished an operation.
-    fn wait(&self, timeout: Duration) -> Result<()> {
+    /// Sleeps until the card finished an operation, and returns its status.
+    fn wait(&self, timeout: Duration) -> Result<u8> {
         let _guard = interrupt::disable();
         let end = time::ticks() + CLOCK.duration_to_ticks(timeout);
-        while !self.is_done.load(Relaxed) {
+        loop {
+            if let Operation::Done(status) = self.operation.with(|o| *o) {
+                return status;
+            }
             if self.is_removed.load(Relaxed) {
                 return Err(Error::NoCard);
             }
@@ -102,7 +113,6 @@ impl Watch {
             }
             self.queue.wait_timeout(CLOCK.ticks_to_duration(left));
         }
-        Ok(())
     }
 }
 
@@ -114,9 +124,17 @@ fn slot_of(channel: Channel) -> Slot {
 }
 
 #[doc(alias = "__card_exihandler")]
-fn on_done(channel: Channel, _: Device) {
+fn on_done(channel: Channel, device: Device) {
+    // The card asks for this interrupt until its status is cleared.
+    let status = exi::try_lock(channel, device)
+        .ok_or(Error::Io)
+        .and_then(|mut bus| take_status(&mut bus));
     let watch = slot_of(channel).watch();
-    watch.is_done.store(true, Relaxed);
+    watch.operation.with(|operation| {
+        if let Operation::Running = operation {
+            *operation = Operation::Done(status);
+        }
+    });
     watch.queue.broadcast();
 }
 
@@ -222,6 +240,13 @@ fn clear_status(bus: &mut Bus) -> Result<()> {
     command(bus, &[0x89])
 }
 
+/// Reads the status and clears it.
+fn take_status(bus: &mut Bus) -> Result<u8> {
+    let status = read_status(bus)?;
+    clear_status(bus)?;
+    Ok(status)
+}
+
 impl Port {
     /// Takes over a slot and unlocks its card.
     #[doc(alias = "__card_domount")]
@@ -320,7 +345,7 @@ impl Port {
         const TRIES: usize = 3;
         let watch = self.slot.watch();
         for _ in 0..TRIES {
-            watch.is_done.store(false, Relaxed);
+            watch.operation.with(|o| *o = Operation::Running);
             let mut bus = self.lock();
             let mut card = select(&mut bus)?;
             for part in bytes {
@@ -329,11 +354,7 @@ impl Port {
             finish(card)?;
             // The interrupt only arrives while the bus is free.
             drop(bus);
-            watch.wait(timeout)?;
-            let mut bus = self.lock();
-            let status = read_status(&mut bus)?;
-            clear_status(&mut bus)?;
-            if status & STATUS_ERRORS == 0 {
+            if watch.wait(timeout)? & STATUS_ERRORS == 0 {
                 return Ok(());
             }
         }
