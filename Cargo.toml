@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/ogc",
+    "crates/ogc-bt",
     "crates/ogc-core",
     "crates/ogc-debug",
     "crates/ogc-gu",

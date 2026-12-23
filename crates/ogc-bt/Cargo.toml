@@ -1,0 +1,10 @@
+[package]
+name = "ogc-bt"
+description = "Bluetooth stack for the Wii"
+version.workspace = true
+edition.workspace = true
+license = "BSD-3-Clause AND Zlib"
+repository.workspace = true
+
+[dependencies]
+bitflags.workspace = true
