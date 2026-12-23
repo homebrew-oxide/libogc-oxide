@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: Zlib
+// SPDX-FileCopyrightText: Copyright (C) 2004 - 2025 Michael Wiedenbauer (shagkur), Dave Murphy (WinterMute)
+// SPDX-FileCopyrightText: Copyright fincs, devkitPro
+
+//! Hardware independent logic of the GameCube and Wii system library.
+//!
+//! Everything here works on plain values and slices: scheduling decisions, timing
+//! tables, file system structures, command encodings and message layouts. The
+//! `ogc` crate connects it to the hardware.
+#![no_std]
+#![forbid(unsafe_code)]
+
+extern crate alloc;
+
+pub mod clock;
+pub mod sched;
+pub mod timer;

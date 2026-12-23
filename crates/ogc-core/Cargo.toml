@@ -1,0 +1,10 @@
+[package]
+name = "ogc-core"
+description = "Hardware independent logic of the GameCube and Wii system library"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+bitflags.workspace = true
