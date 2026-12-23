@@ -225,6 +225,7 @@ impl Tasks {
                 }
             }
             TASK_YIELDS | TASK_FINISHED => {
+                self.urgent = self.urgent.filter(|&urgent| urgent != id);
                 let next = self.next(at);
                 let (mails, current) = if next == at {
                     (Vec::from([STOP]), None)
@@ -367,5 +368,18 @@ mod tests {
         assert_eq!(tasks.handle(TASK_YIELDS).before, Some((c, Event::Finished)));
         assert_eq!(tasks.current, Some(a));
         assert_eq!(tasks.state(b), State::Waiting);
+    }
+
+    #[test]
+    fn others_continue_after_a_preferred_task() {
+        let mut tasks = Tasks::new();
+        let (a, _) = tasks.add(task(5));
+        let (b, _) = tasks.add(task(3));
+        tasks.handle(TASK_STARTED);
+        tasks.prefer(a);
+        let step = tasks.handle(TASK_FINISHED);
+        assert_eq!(step.before, Some((a, Event::Finished)));
+        assert_eq!(step.mails[0], SWITCH);
+        assert_eq!(tasks.current, Some(b));
     }
 }
