@@ -1,0 +1,10 @@
+[package]
+name = "ogc-smb"
+description = "SMB client for the GameCube and Wii"
+version.workspace = true
+edition.workspace = true
+license = "LGPL-2.1-or-later"
+repository.workspace = true
+
+[dependencies]
+bitflags.workspace = true
