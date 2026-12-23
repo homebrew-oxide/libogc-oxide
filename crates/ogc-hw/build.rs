@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Zlib
 
+//! Lets programs find the linker scripts by name.
+
 fn main() {
-    let dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
-    println!("cargo::rustc-link-search={dir}/link");
     println!("cargo::rerun-if-changed=link");
+    println!(
+        "cargo::rustc-link-search={}/link",
+        env!("CARGO_MANIFEST_DIR")
+    );
 }

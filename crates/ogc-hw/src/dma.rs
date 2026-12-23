@@ -3,11 +3,12 @@
 
 //! Memory that devices can access.
 
-use alloc::boxed::Box;
-use alloc::vec;
+use core::alloc::{GlobalAlloc, Layout};
 use core::ops::{Deref, DerefMut};
+use core::ptr::NonNull;
 
 use crate::cache;
+use crate::heap::SharedHeap;
 use crate::mem::physical_address;
 
 /// Aligns a value to a cache line, for statics that a device accesses.
@@ -31,23 +32,58 @@ impl<T> DerefMut for Align32<T> {
     }
 }
 
-type Line = Align32<[u8; 32]>;
-
-/// Buffer on the heap that starts on a cache line and shares none with other data.
+/// Buffer on a heap that starts on a cache line and shares none with other data.
 ///
 /// The length is what was asked for. Devices may use the rest of the last line.
 pub struct DmaBuf {
-    lines: Box<[Line]>,
+    memory: NonNull<u8>,
+    layout: Layout,
+    /// Size in whole cache lines.
+    padded_len: usize,
     len: usize,
+    /// Heap that owns the memory, if it is not the global one.
+    heap: Option<&'static SharedHeap>,
 }
 
+// SAFETY: the buffer owns its memory.
+unsafe impl Send for DmaBuf {}
+// SAFETY: shared references only read.
+unsafe impl Sync for DmaBuf {}
+
 impl DmaBuf {
+    fn layout(len: usize) -> Layout {
+        Layout::from_size_align(len.max(1).next_multiple_of(cache::LINE), cache::LINE)
+            .expect("buffer is too large")
+    }
+
     /// Allocates a buffer filled with zero bytes.
     pub fn zeroed(len: usize) -> Self {
+        let layout = Self::layout(len);
+        // SAFETY: the layout has a size.
+        let memory = unsafe { alloc::alloc::alloc_zeroed(layout) };
         Self {
-            lines: vec![Align32([0; 32]); len.div_ceil(32)].into_boxed_slice(),
+            memory: NonNull::new(memory)
+                .unwrap_or_else(|| alloc::alloc::handle_alloc_error(layout)),
+            layout,
+            padded_len: len.next_multiple_of(cache::LINE),
             len,
+            heap: None,
         }
+    }
+
+    /// Same as [`zeroed`](Self::zeroed) with memory from `heap`. Returns `None`
+    /// when the heap is full.
+    pub fn zeroed_in(heap: &'static SharedHeap, len: usize) -> Option<Self> {
+        let layout = Self::layout(len);
+        // SAFETY: the layout has a size.
+        let memory = NonNull::new(unsafe { heap.alloc_zeroed(layout) })?;
+        Some(Self {
+            memory,
+            layout,
+            padded_len: len.next_multiple_of(cache::LINE),
+            len,
+            heap: Some(heap),
+        })
     }
 
     /// Allocates a copy of `data`.
@@ -59,16 +95,14 @@ impl DmaBuf {
 
     /// Whole buffer, rounded up to full cache lines.
     pub fn padded(&self) -> &[u8] {
-        // SAFETY: the lines are contiguous bytes that this buffer owns.
-        unsafe { core::slice::from_raw_parts(self.lines.as_ptr().cast(), self.lines.len() * 32) }
+        // SAFETY: the buffer owns this memory, which is initialized.
+        unsafe { core::slice::from_raw_parts(self.memory.as_ptr(), self.padded_len) }
     }
 
     /// Whole buffer, rounded up to full cache lines.
     pub fn padded_mut(&mut self) -> &mut [u8] {
-        // SAFETY: the lines are contiguous bytes that this buffer owns.
-        unsafe {
-            core::slice::from_raw_parts_mut(self.lines.as_mut_ptr().cast(), self.lines.len() * 32)
-        }
+        // SAFETY: the buffer owns this memory, which is initialized.
+        unsafe { core::slice::from_raw_parts_mut(self.memory.as_ptr(), self.padded_len) }
     }
 
     /// Shortens the visible part of the buffer.
@@ -78,7 +112,7 @@ impl DmaBuf {
 
     /// Physical address for a device.
     pub fn physical(&self) -> u32 {
-        physical_address(self.lines.as_ptr())
+        physical_address(self.memory.as_ptr())
     }
 
     /// Writes the contents to memory and drops them from the cache. Do this
@@ -106,6 +140,19 @@ impl DerefMut for DmaBuf {
     fn deref_mut(&mut self) -> &mut [u8] {
         let len = self.len;
         &mut self.padded_mut()[..len]
+    }
+}
+
+impl Drop for DmaBuf {
+    fn drop(&mut self) {
+        let memory = self.memory.as_ptr();
+        // SAFETY: the memory came from this heap with this layout.
+        unsafe {
+            match self.heap {
+                Some(heap) => heap.dealloc(memory, self.layout),
+                None => alloc::alloc::dealloc(memory, self.layout),
+            }
+        }
     }
 }
 
@@ -199,5 +246,20 @@ mod tests {
         buf.truncate(2);
         assert_eq!(*buf, [1, 1]);
         assert_eq!(DmaBuf::zeroed(0).padded().len(), 0);
+    }
+
+    #[test]
+    fn buffers_come_from_the_given_heap() {
+        static HEAP: SharedHeap = SharedHeap::new();
+        assert!(DmaBuf::zeroed_in(&HEAP, 1).is_none());
+        let memory = alloc::vec![0_u8; 4096].leak();
+        // SAFETY: the memory is leaked, so only the heap uses it.
+        unsafe { HEAP.add_region(memory.as_mut_ptr(), memory.len()) };
+        let buf = DmaBuf::zeroed_in(&HEAP, 100).unwrap();
+        assert!(is_dma_safe(buf.padded()));
+        assert!(DmaBuf::zeroed_in(&HEAP, 4096).is_none());
+        assert_eq!(HEAP.info().used_blocks, 1);
+        drop(buf);
+        assert_eq!(HEAP.info().used_blocks, 0);
     }
 }

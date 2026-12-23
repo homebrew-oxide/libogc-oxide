@@ -315,6 +315,13 @@ impl<T: sealed::Plain> Global<T> {
         // SAFETY: `new` requires an address that no Rust object lives at.
         self.access(|p| unsafe { p.write_volatile(value) });
     }
+
+    /// Writes the value to memory as well, for globals that another processor
+    /// reads or changes.
+    pub fn write_uncached(&self, value: T) {
+        self.write(value);
+        crate::cache::flush(self.addr as usize, size_of::<T>());
+    }
 }
 
 // SAFETY: the addresses belong to the globals named here.
@@ -329,6 +336,10 @@ pub const LOW_MEM2: Global<LowMem2> = unsafe { Global::new(0x8000_3000) };
 // SAFETY: see above.
 #[doc(alias = "g_envRvlLowMem")]
 pub const RVL_LOW_MEM: Global<RvlLowMem> = unsafe { Global::new(0x8000_3100) };
+/// Version of the program on the I/O processor of the Wii, with its revision in
+/// the low half. It is zero while the processor restarts.
+// SAFETY: see above.
+pub const IOS_VERSION: Global<u32> = unsafe { Global::new(0x8000_3140) };
 // SAFETY: see above.
 pub const TV_MODE: Global<u32> = unsafe { Global::new(0x8000_00cc) };
 /// Start of the last probe of the two memory card slots, in units of 1.024 ms.
