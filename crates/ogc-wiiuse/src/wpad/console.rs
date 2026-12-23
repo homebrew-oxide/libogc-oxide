@@ -8,7 +8,7 @@ use core::time::Duration;
 
 use ogc::sync::{Mutex, MutexGuard};
 use ogc::thread::{self, Builder, JoinHandle, Priority};
-use ogc::{conf, ipc, time, usb};
+use ogc::{conf, ipc, system, time, usb};
 use ogc_bt::usb::{Controller, Packet, Receiver};
 
 use super::{Error, PadEvent, Settings, Wpad};
@@ -25,7 +25,8 @@ struct Shared {
     is_stopping: AtomicBool,
 }
 
-/// The pads of the console, which a thread takes care of.
+/// The pads of the console, which a thread takes care of. The sensor bar is on
+/// meanwhile.
 ///
 /// Dropping the value turns all pads off.
 pub struct Pads {
@@ -48,6 +49,7 @@ impl Pads {
             wpad: Mutex::new(Wpad::new(controller, settings)?),
             is_stopping: AtomicBool::new(false),
         });
+        system::set_sensor_bar(true);
         // Guests do not survive a crash.
         let _ = conf::set_pad_guests(&Default::default());
         let thread = Builder::new().priority(PRIORITY).spawn({
@@ -84,6 +86,7 @@ impl Pads {
         }
         self.shared.is_stopping.store(true, Ordering::Relaxed);
         thread.join();
+        system::set_sensor_bar(false);
         conf::set_pad_guests(&guests?)
             .and_then(|()| conf::save())
             .map_err(|_| Error::BadConfiguration)
