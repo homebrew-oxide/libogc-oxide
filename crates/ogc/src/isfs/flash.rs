@@ -15,7 +15,8 @@ use crate::ipc::{self, MAX_PATH, Mode, Whence};
 /// use them. [`set_attributes`](super::set_attributes) changes that.
 ///
 /// The service has limits of its own. Names have up to 12 bytes and paths up to 63.
-/// Files grow only at their end, and keep their size until they are emptied.
+/// Files grow only at their end, and keep their size until they are emptied. They can
+/// move to another directory, but not get another name.
 #[derive(Debug)]
 pub struct Flash(());
 

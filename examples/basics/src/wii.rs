@@ -58,6 +58,9 @@ fn work_with_files() -> fs::Result<usize> {
     assert_eq!((entries.len(), &*entries[0].name), (1, "a"));
     assert_eq!(entries[0].metadata.size, 100_008);
 
+    // The service moves files, but does not give them another name.
+    assert_eq!(fs::rename("b/a", "b/c"), Err(fs::Error::InvalidInput));
+
     fs::write("b/a", b"short")?;
     assert_eq!(fs::read("b/a")?, b"short");
     assert_eq!(fs::remove_dir("b"), Err(fs::Error::DirectoryNotEmpty));
