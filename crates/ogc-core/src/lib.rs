@@ -16,6 +16,7 @@ extern crate alloc;
 pub mod aram;
 pub mod audio;
 pub mod bootinfo;
+pub mod card;
 pub mod clock;
 pub mod color;
 pub mod console;

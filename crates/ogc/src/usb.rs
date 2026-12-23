@@ -323,11 +323,11 @@ impl Device {
             let device = Device(Handle::New(service, id));
             let _ = device.resume();
             // The service for input devices wants its descriptors read first.
-            if service == Service::Input {
-                if let Err(error) = device.descriptors() {
-                    let _ = device.suspend();
-                    return Err(error);
-                }
+            if service == Service::Input
+                && let Err(error) = device.descriptors()
+            {
+                let _ = device.suspend();
+                return Err(error);
             }
             return Ok(device);
         }
