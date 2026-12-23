@@ -20,6 +20,7 @@ members = [
     "crates/ogc-smb",
     "crates/ogc-tpl",
     "crates/ogc-wiiuse",
+    "examples/basics",
     "examples/hello",
     "examples/triangle",
 ]
@@ -38,6 +39,7 @@ ogc-asnd = { path = "crates/ogc-asnd" }
 ogc-bt = { path = "crates/ogc-bt" }
 ogc-core = { path = "crates/ogc-core" }
 ogc-debug = { path = "crates/ogc-debug" }
+ogc-di = { path = "crates/ogc-di" }
 ogc-fs = { path = "crates/ogc-fs" }
 ogc-gu = { path = "crates/ogc-gu" }
 ogc-gx = { path = "crates/ogc-gx" }
