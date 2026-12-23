@@ -229,10 +229,36 @@ fn missing_calibration_is_read_again() {
     };
     assert_eq!(nunchuk.joystick.center.x, 126);
 
-    let (mut remote, mut device) = connected(with(block(BOARD, &[0xff; 32])));
+    // A board goes on until it has one.
+    let mut device = with(block(BOARD, &[0xff; 32]));
+    let mut remote = Remote::new();
+    remote.connect();
+    for _ in 0..500 {
+        let report = remote.poll_output().expect("board is read again");
+        for answer in device.answer(report.as_bytes()) {
+            remote.handle_report(&answer).unwrap();
+        }
+    }
     assert_eq!(remote.expansion(), &Expansion::None);
-    assert!(remote.state().contains(State::EXPANSION_FAILED));
-    // The next attempt needs another one.
+    device.extension = Some(block(BOARD, &[1; 32]));
+    run(&mut remote, &mut device);
+    assert_eq!(remote.expansion().kind(), ExpansionKind::BalanceBoard);
+}
+
+#[test]
+fn failed_extensions_wait_for_the_next_one() {
+    let (mut remote, mut device) = connected(device());
+    let attached = device.attach(Some(nunchuk()));
+    // Gone before its calibration was read.
+    device.extension = None;
+    remote.handle_report(&attached).unwrap();
+    while !remote.state().contains(State::EXPANSION_FAILED) {
+        let report = remote.poll_output().expect("extension is set up");
+        let answers = device.answer(report.as_bytes());
+        // A read ends with the first error.
+        remote.handle_report(&answers[0]).unwrap();
+    }
+    assert_eq!(remote.expansion(), &Expansion::None);
     remote.handle_report(&device.attach(None)).unwrap();
     assert!(!remote.state().contains(State::EXPANSION_FAILED));
     run(&mut remote, &mut device);

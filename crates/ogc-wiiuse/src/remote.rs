@@ -18,7 +18,7 @@ use crate::{
 
 /// Commands from the program that can wait. The setup may add as many again.
 const MAX_COMMANDS: usize = 256;
-/// Attempts to get a calibration from an extension that has none yet.
+/// Attempts to get a calibration from a Nunchuk that has none yet.
 const MAX_CALIBRATION_READS: u8 = 4;
 
 bitflags! {
@@ -850,7 +850,7 @@ impl Remote {
     }
 
     fn read_expansion(&mut self) {
-        self.calibration_reads += 1;
+        self.calibration_reads = self.calibration_reads.saturating_add(1);
         self.push_read(
             address::EXPANSION_CALIBRATION,
             EXPANSION_BLOCK_LEN,
@@ -866,10 +866,9 @@ impl Remote {
             return;
         };
         let is_blank = block[0] == 0xff && block[16] == 0xff;
-        let can_read_again = self.calibration_reads < MAX_CALIBRATION_READS;
         let expansion = match identifier(&block[218..]) {
             expansion_id::NUNCHUK => {
-                if is_blank && can_read_again {
+                if is_blank && self.calibration_reads < MAX_CALIBRATION_READS {
                     self.read_expansion();
                     return;
                 }
@@ -878,12 +877,9 @@ impl Remote {
             expansion_id::GUITAR => Expansion::Guitar(Guitar::new()),
             expansion_id::BALANCE_BOARD => match BalanceBoard::new(block) {
                 Some(board) => Expansion::BalanceBoard(board),
-                None if can_read_again => {
-                    self.read_expansion();
-                    return;
-                }
+                // A board is of no use without it, and gets it at some point.
                 None => {
-                    self.fail_expansion();
+                    self.read_expansion();
                     return;
                 }
             },
