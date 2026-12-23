@@ -346,6 +346,10 @@ pub const LOCKED_SIZE: usize = 16 * 1024;
 /// Largest number of lines that one transfer moves.
 const LOCKED_MAX_LINES: usize = 128;
 
+fn is_locked_range(offset: usize, len: usize) -> bool {
+    offset <= LOCKED_SIZE && len <= LOCKED_SIZE - offset
+}
+
 /// Half of the data cache, used as 16 KB of fast memory.
 ///
 /// Dropping the handle turns it back into normal cache.
@@ -419,7 +423,7 @@ impl LockedCache {
     #[doc(alias = "LCAllocTags")]
     pub fn clear(&mut self, offset: usize, len: usize) {
         assert!(
-            offset + len <= LOCKED_SIZE,
+            is_locked_range(offset, len),
             "range exceeds the locked cache"
         );
         for line in lines(LOCKED_BASE + offset, len) {
@@ -437,7 +441,7 @@ impl LockedCache {
             "transfer needs whole cache lines"
         );
         assert!(
-            offset + len.next_multiple_of(LINE) <= LOCKED_SIZE,
+            is_locked_range(offset, len),
             "range exceeds the locked cache"
         );
         let total = len.div_ceil(LINE);
@@ -549,6 +553,13 @@ mod tests {
         assert_eq!(lines(0x101f, 2).collect::<Vec<_>>(), [0x1000, 0x1020]);
         assert_eq!(lines(0x1000, 32).count(), 1);
         assert_eq!(lines(0x1010, 0).count(), 0);
+    }
+
+    #[test]
+    fn locked_ranges_do_not_wrap_around() {
+        assert!(is_locked_range(LOCKED_SIZE - 20, 20));
+        assert!(!is_locked_range(LOCKED_SIZE - 20, 21));
+        assert!(!is_locked_range(usize::MAX - 31, 32));
     }
 
     #[test]
