@@ -281,6 +281,14 @@ impl Channel {
         }
     }
 
+    /// What is left of a voice that ended, which is how long it played.
+    fn unused(&self) -> Channel {
+        Channel {
+            blocks: self.blocks,
+            ..Channel::default()
+        }
+    }
+
     /// Parameters for the program, in 32-bit words.
     fn parameters(&self, output: u32) -> [u32; PARAMETERS_LEN / 4] {
         let next = if self.is_looped {
@@ -347,7 +355,7 @@ impl Channel {
         }
         if self.current.is_none() {
             if !self.is_fed {
-                *self = Channel::default();
+                *self = self.unused();
             }
         } else if self.delay == 0 && !self.is_paused {
             self.blocks = self.blocks.wrapping_add(1);
@@ -500,7 +508,8 @@ impl Mixer {
 
     /// Stops a voice and returns what it did before.
     pub fn stop(&mut self, at: usize) -> Channel {
-        core::mem::take(&mut self.channels[at])
+        let unused = self.channels[at].unused();
+        core::mem::replace(&mut self.channels[at], unused)
     }
 
     pub fn queue(&mut self, at: usize, samples: Samples) -> Result<(), QueueError> {
@@ -682,6 +691,11 @@ mod tests {
         assert_eq!(mix(&mut mixer), [0, 5]);
         assert_eq!(mixer.status(5), Status::Unused);
         assert_eq!(mix(&mut mixer), [0]);
+        assert_eq!(mixer.samples_played(5), 2048);
+        mixer.stop(5);
+        assert_eq!(mixer.samples_played(5), 2048);
+        mixer.play(5, sound(1), Mode::Once);
+        assert_eq!(mixer.samples_played(5), 0);
     }
 
     #[test]
