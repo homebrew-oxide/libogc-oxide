@@ -424,10 +424,15 @@ mod tests {
 
     #[test]
     fn regions_add_up() {
-        let (mut a, mut b) = (vec![0u64; 64], vec![0u64; 64]);
-        let mut heap = heap(&mut a);
-        // SAFETY: the vector outlives the heap.
-        unsafe { heap.add_region(b.as_mut_ptr().cast(), b.len() * 8) };
+        // The gap keeps the regions apart, they would merge otherwise.
+        let mut memory = vec![0u64; 64 + 8 + 64];
+        let start = memory.as_mut_ptr().cast::<u8>();
+        let mut heap = Heap::new();
+        // SAFETY: both regions belong to the vector, which outlives the heap.
+        unsafe {
+            heap.add_region(start, 512);
+            heap.add_region(start.add(576), 512);
+        }
         let layout = Layout::from_size_align(300, 8).unwrap();
         assert!(!heap.allocate(layout).is_null());
         assert!(!heap.allocate(layout).is_null());
