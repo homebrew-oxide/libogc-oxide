@@ -303,6 +303,8 @@ fn on_answer() {
         transfer.finish(check(i32::from_be_bytes(result)));
     }
     signal(control::RELEASE);
+    // A restart that failed held back the requests after it.
+    CHANNEL.with(pump);
 }
 
 #[doc(alias = "__ipc_ackhandler")]

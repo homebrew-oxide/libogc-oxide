@@ -147,6 +147,12 @@ impl<T> Channel<T> {
     /// The processor answered the message at the address. Returns its request, or
     /// `None` if the message is not from this program.
     pub fn reply(&mut self, address: u32) -> Option<T> {
+        // An answer means that the restart failed, so its second confirmation will
+        // not come.
+        if self.relaunching == Some(address) {
+            self.relaunching = None;
+            self.credit = (self.credit + 1).min(1);
+        }
         let index = self.sent.iter().position(|e| e.address == address)?;
         Some(self.sent.swap_remove(index).request)
     }
@@ -216,5 +222,19 @@ mod tests {
         assert_eq!(channel.reset().collect::<Vec<_>>(), ['c', 'd']);
         channel.submit(0x500, Relaunch::No, 'e');
         assert_eq!(channel.send(), Some(0x500));
+    }
+
+    #[test]
+    fn requests_go_on_after_a_failed_restart() {
+        let mut channel = Channel::new();
+        channel.submit(0x100, Relaunch::Full, 'a');
+        channel.submit(0x200, Relaunch::No, 'b');
+        assert_eq!(channel.send(), Some(0x100));
+        assert_eq!(channel.acknowledge(), None);
+        assert_eq!(channel.send(), None);
+        assert_eq!(channel.reply(0x100), Some('a'));
+        assert_eq!(channel.send(), Some(0x200));
+        assert_eq!(channel.acknowledge(), None);
+        assert_eq!(channel.reply(0x200), Some('b'));
     }
 }
