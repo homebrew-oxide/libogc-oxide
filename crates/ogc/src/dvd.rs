@@ -576,8 +576,8 @@ pub fn stop_stream_at_end() -> Operation<()> {
     Operation::new(Request::StopStreamAtEnd, Priority::High, |_| ())
 }
 
-/// Decides whether the drive has a buffer for audio, which is `size` blocks large.
-/// Zero stands for the usual size.
+/// Decides whether the drive has a buffer for audio, which is `size` blocks large, up
+/// to 15. Zero stands for the usual size.
 #[doc(alias = "__DVDAudioBufferConfig")]
 pub fn configure_audio(is_on: bool, size: u32) -> Operation<()> {
     let request = Request::ConfigureAudio { is_on, size };

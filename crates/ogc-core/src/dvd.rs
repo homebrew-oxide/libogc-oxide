@@ -202,7 +202,7 @@ pub enum Request {
     /// Stops playing audio from the disc at the end of the track.
     StopStreamAtEnd,
     /// Decides whether the drive has a buffer for audio, which is `size` blocks
-    /// large. Zero stands for the usual size.
+    /// large, up to 15. Zero stands for the usual size.
     ConfigureAudio { is_on: bool, size: u32 },
     /// Spins the disc up.
     SpinUp,
@@ -373,8 +373,8 @@ impl Command {
     const STOP_MOTOR: Command = Command::new([0xe300_0000, 0, 0]);
 
     fn configure_audio(is_on: bool, size: u32) -> Command {
-        let usual = if size == 0 { 0x0a } else { 0 };
-        let value = if is_on { 0x1_0000 | usual } else { 0 };
+        let size = if size == 0 { 0x0a } else { size & 0x0f };
+        let value = if is_on { 0x1_0000 | size } else { 0 };
         Command::new([0xe400_0000 | value, 0, 0])
     }
 

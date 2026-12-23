@@ -138,7 +138,7 @@ fn commands_have_the_layout_of_the_drive() {
     );
     assert_eq!(words(Command::seek(0x800)), [0xab00_0000, 0x200, 0]);
     assert_eq!(words(Command::configure_audio(true, 0))[0], 0xe401_000a);
-    assert_eq!(words(Command::configure_audio(true, 5))[0], 0xe401_0000);
+    assert_eq!(words(Command::configure_audio(true, 5))[0], 0xe401_0005);
     assert_eq!(words(Command::configure_audio(false, 0))[0], 0xe400_0000);
     assert_eq!(words(Command::enable_extensions(true))[0], 0x5501_0000);
     assert_eq!(
