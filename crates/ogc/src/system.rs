@@ -235,6 +235,13 @@ pub fn ignore_power_button(time: core::time::Duration) {
     buttons::ignore_power(time);
 }
 
+/// Revision of the chipset, which the operating system stored during the start.
+#[doc(alias = "SYS_GetHollywoodRevision")]
+#[cfg(feature = "wii")]
+pub fn hollywood_revision() -> u32 {
+    ogc_hw::lowmem::RVL_LOW_MEM.read().hollywood_version
+}
+
 /// Turns the lights of the sensor bar on or off.
 #[doc(alias = "wiiuse_sensorbar_enable")]
 #[doc(alias = "__wiiuse_sensorbar_enable")]

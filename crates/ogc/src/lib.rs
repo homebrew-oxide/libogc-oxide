@@ -72,6 +72,7 @@ pub mod wiilaunch;
 pub mod wireless;
 
 pub use ogc_core::disc;
+pub use ogc_core::rnc;
 pub use ogc_gu as gu;
 pub use ogc_hw as hw;
 #[cfg(not(feature = "wii"))]

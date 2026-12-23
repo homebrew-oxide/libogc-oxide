@@ -7,6 +7,8 @@ use core::marker::PhantomData;
 
 /// Identification at the start of a disc.
 #[doc(alias = "EnvDiscId")]
+#[doc(alias = "dvddiskid")]
+#[doc(alias = "_dvddiskid")]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(C)]
 pub struct DiscId {

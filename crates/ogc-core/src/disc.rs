@@ -79,6 +79,7 @@ pub trait Disc {
     fn sector_size(&self) -> usize;
 
     /// Whether a medium is present and usable.
+    #[doc(alias = "FN_MEDIUM_ISINSERTED")]
     fn is_inserted(&mut self) -> bool;
 
     /// Reads consecutive sectors.
@@ -86,6 +87,7 @@ pub trait Disc {
     /// # Panics
     ///
     /// When the buffer is not a whole number of sectors.
+    #[doc(alias = "FN_MEDIUM_READSECTORS")]
     fn read_sectors(&mut self, sector: u32, buffer: &mut [u8]) -> Result<(), Self::Error>;
 
     /// Writes consecutive sectors.
@@ -93,9 +95,11 @@ pub trait Disc {
     /// # Panics
     ///
     /// When the buffer is not a whole number of sectors.
+    #[doc(alias = "FN_MEDIUM_WRITESECTORS")]
     fn write_sectors(&mut self, sector: u32, buffer: &[u8]) -> Result<(), Self::Error>;
 
     /// Clears an error state that a failed transfer left behind.
+    #[doc(alias = "FN_MEDIUM_CLEARSTATUS")]
     fn clear_status(&mut self) -> Result<(), Self::Error> {
         Ok(())
     }

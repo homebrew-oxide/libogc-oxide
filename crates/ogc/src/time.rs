@@ -90,6 +90,8 @@ pub(crate) fn set_clock(ticks: u64) {
 /// Waits without giving up the processor.
 #[doc(alias = "udelay")]
 #[doc(alias = "PPCBusyWaitTicks")]
+#[doc(alias = "PPCBusyWaitMs")]
+#[doc(alias = "PPCBusyWaitUs")]
 pub fn busy_wait(duration: Duration) {
     let (start, ticks) = (ticks(), CLOCK.duration_to_ticks(duration));
     while self::ticks().wrapping_sub(start) < ticks {

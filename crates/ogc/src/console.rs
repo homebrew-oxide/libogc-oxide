@@ -164,6 +164,13 @@ pub fn with<R>(f: impl FnOnce(&mut Console<'static>) -> R) -> Option<R> {
     SCREEN.lock().as_mut().map(|screen| f(&mut screen.console))
 }
 
+/// Goes on with another cursor, window, font and colors. Returns the old state,
+/// or `None` without a console.
+#[doc(alias = "consoleSelect")]
+pub fn select(console: Console<'static>) -> Option<Console<'static>> {
+    with(|current| core::mem::replace(current, console))
+}
+
 /// Clears the window of the console.
 #[doc(alias = "consoleClear")]
 pub fn clear() {
