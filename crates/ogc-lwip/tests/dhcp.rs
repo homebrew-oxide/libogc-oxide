@@ -159,8 +159,11 @@ fn asks_every_server_when_its_own_is_gone() {
     assert_eq!(state(&cable), DhcpState::Renewing);
     server.run(&mut cable, 252 * SECOND);
     assert_eq!(state(&cable), DhcpState::Rebinding);
+    // The address stays until the lease is over.
+    server.run(&mut cable, 90 * SECOND);
+    assert_eq!(state(&cable), DhcpState::Rebinding);
     assert!(cable.a.interface(cable.id_a).unwrap().is_up());
-    server.run(&mut cable, 100 * SECOND);
+    server.run(&mut cable, 20 * SECOND);
     assert_eq!(state(&cable), DhcpState::Selecting);
     assert!(!cable.a.interface(cable.id_a).unwrap().is_up());
     cable.lose = Box::new(|_, _| false);

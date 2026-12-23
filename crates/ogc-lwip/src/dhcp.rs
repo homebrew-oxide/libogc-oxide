@@ -186,6 +186,7 @@ pub struct Dhcp {
     retry_at: Option<Duration>,
     renew_at: Option<Duration>,
     rebind_at: Option<Duration>,
+    expires_at: Option<Duration>,
 }
 
 impl Dhcp {
@@ -200,6 +201,7 @@ impl Dhcp {
             retry_at: None,
             renew_at: None,
             rebind_at: None,
+            expires_at: None,
         }
     }
 
@@ -637,6 +639,7 @@ impl Stack {
         let after = |time: Option<Duration>| time.map(|time| now + time.max(MIN_RENEWAL));
         dhcp.renew_at = after(dhcp.lease.renewal);
         dhcp.rebind_at = after(dhcp.lease.rebinding);
+        dhcp.expires_at = after(dhcp.lease.duration);
         dhcp.retry_at = None;
         dhcp.set_state(DhcpState::Bound);
         let ip = dhcp.ip;
@@ -684,9 +687,11 @@ impl Stack {
 
     fn dhcp_timeout(&mut self, id: InterfaceId) {
         use DhcpState::*;
+        let now = self.net.now;
         let Some(dhcp) = self.net.dhcp(id) else {
             return;
         };
+        let is_valid = dhcp.expires_at.is_some_and(|at| now < at);
         match (dhcp.state, dhcp.tries) {
             (BackingOff | Selecting, _) => {
                 // A refused lease no longer belongs to this host.
@@ -698,6 +703,7 @@ impl Stack {
             }
             (Requesting, 0..=5) => self.net.dhcp_select(id),
             (Rebinding, 0..=8) => self.net.dhcp_rebind(id),
+            (Rebinding, _) if is_valid => self.net.dhcp_rebind(id),
             (Requesting | Rebinding, _) => {
                 self.set_addresses(id, Addresses::NONE);
                 self.set_up(id, false);
