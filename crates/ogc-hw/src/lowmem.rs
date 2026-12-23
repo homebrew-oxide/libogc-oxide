@@ -342,6 +342,9 @@ pub const RVL_LOW_MEM: Global<RvlLowMem> = unsafe { Global::new(0x8000_3100) };
 pub const IOS_VERSION: Global<u32> = unsafe { Global::new(0x8000_3140) };
 // SAFETY: see above.
 pub const TV_MODE: Global<u32> = unsafe { Global::new(0x8000_00cc) };
+/// Size of the audio memory in bytes.
+// SAFETY: see above.
+pub const ARAM_SIZE: Global<u32> = unsafe { Global::new(0x8000_00d0) };
 /// Start of the last probe of the two memory card slots, in units of 1.024 ms.
 // SAFETY: see above.
 pub const EXI_PROBE_START: [Global<u32>; 2] =

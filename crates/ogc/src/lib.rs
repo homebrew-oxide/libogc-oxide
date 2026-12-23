@@ -13,6 +13,9 @@
 
 extern crate alloc;
 
+#[cfg(not(feature = "wii"))]
+pub mod aram;
+pub mod audio;
 #[cfg(feature = "wii")]
 pub mod conf;
 pub mod console;
