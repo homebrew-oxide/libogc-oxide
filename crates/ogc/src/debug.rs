@@ -98,6 +98,29 @@ fn is_memory(address: u32, len: u32) -> bool {
             || cfg!(feature = "wii") && fits(mem::MEM2, mem::MEM2_SIZE))
 }
 
+/// Whether an address range belongs to the hardware. The pipe to the graphics
+/// processor behind it can only be written.
+fn is_hardware(address: u32, len: u32) -> bool {
+    const SIZE: u32 = 0x8000;
+    let bases = [0xcc00_0000, 0xcd00_0000];
+    let count = if cfg!(feature = "wii") { 2 } else { 1 };
+    bases[..count].iter().any(|base| {
+        address
+            .checked_sub(*base)
+            .is_some_and(|offset| offset <= SIZE && len <= SIZE - offset)
+    })
+}
+
+/// Reads a value from an aligned address of memory or of the hardware.
+fn read<T>(address: u32) -> T {
+    // SAFETY: the callers check that something answers there. The program that owns
+    // it stands still.
+    #[allow(unsafe_code)]
+    unsafe {
+        core::ptr::with_exposed_provenance::<T>(address as usize).read_volatile()
+    }
+}
+
 fn id_of(slot: usize) -> Option<ThreadId> {
     NonZeroU32::new(slot as u32 + 1).map(ThreadId)
 }
@@ -108,15 +131,23 @@ fn slot_of(id: ThreadId) -> usize {
 
 impl Target for Program {
     fn read_memory(&mut self, address: u32, data: &mut [u8]) -> bool {
-        if !is_memory(address, data.len() as u32) {
+        let len = data.len() as u32;
+        if !is_memory(address, len) && !is_hardware(address, len) {
             return false;
         }
-        for (address, byte) in (address..).zip(data) {
-            let source = core::ptr::with_exposed_provenance::<u8>(address as usize);
-            // SAFETY: this is memory, and the program that owns it stands still.
-            #[allow(unsafe_code)]
-            let value = unsafe { source.read_volatile() };
-            *byte = value;
+        // Many registers only answer to accesses of their own size.
+        match len {
+            2 if address.is_multiple_of(2) => {
+                data.copy_from_slice(&read::<u16>(address).to_ne_bytes());
+            }
+            4 if address.is_multiple_of(4) => {
+                data.copy_from_slice(&read::<u32>(address).to_ne_bytes());
+            }
+            _ => {
+                for (address, byte) in (address..).zip(data) {
+                    *byte = read(address);
+                }
+            }
         }
         true
     }
@@ -164,6 +195,15 @@ mod tests {
         assert!(!is_memory(0xe000_0000, 4));
         assert_eq!(is_memory(0x9000_0000, 4), cfg!(feature = "wii"));
         assert!(!is_memory(0x9400_0000, 4));
+    }
+
+    #[test]
+    fn registers_can_be_read() {
+        assert!(is_hardware(0xcc00_3000, 4));
+        assert!(!is_hardware(0xcc00_8000, 4));
+        assert!(!is_hardware(0xcc00_7ffe, 4));
+        assert_eq!(is_hardware(0xcd00_6800, 4), cfg!(feature = "wii"));
+        assert!(!is_hardware(0x8000_0000, 4));
     }
 
     #[test]
