@@ -46,6 +46,8 @@ pub struct HeapInfo {
 #[doc(alias = "_heap_cntrl_st")]
 pub struct Heap {
     free: *mut Block,
+    /// Header behind the region that was added last.
+    end: *mut Block,
     info: HeapInfo,
 }
 
@@ -63,6 +65,7 @@ impl Heap {
     pub const fn new() -> Self {
         Self {
             free: ptr::null_mut(),
+            end: ptr::null_mut(),
             info: HeapInfo {
                 free_blocks: 0,
                 free_size: 0,
@@ -80,6 +83,10 @@ impl Heap {
     /// heap or any allocation from it exists.
     #[doc(alias = "__lwp_heap_init")]
     pub unsafe fn add_region(&mut self, start: *mut u8, len: usize) -> usize {
+        if !self.end.is_null() && start == self.end.wrapping_byte_add(HEADER).cast() {
+            // SAFETY: the region continues the last one, which ends with a header.
+            return unsafe { self.extend(len & !(GRANULE - 1)) };
+        }
         let skip = start.align_offset(GRANULE);
         let len = len.saturating_sub(skip) & !(GRANULE - 1);
         // One block and the header that ends the region.
@@ -95,9 +102,35 @@ impl Heap {
             let end = Self::after(block);
             (*end).prev_size = size;
             (*end).size = USED;
+            self.end = end;
             self.link(block);
         }
         size - HEADER
+    }
+
+    /// Turns the header that ends the last region into a block of `len` bytes, so
+    /// that it merges with free memory in front of it.
+    ///
+    /// # Safety
+    ///
+    /// `len` bytes behind the header must be free for the heap to use.
+    unsafe fn extend(&mut self, len: usize) -> usize {
+        if len < MIN_BLOCK {
+            return 0;
+        }
+        let block = self.end;
+        // SAFETY: the new last header lies inside of the added memory.
+        unsafe {
+            (*block).size = len | USED;
+            let end = Self::after(block);
+            (*end).prev_size = len;
+            (*end).size = USED;
+            self.end = end;
+            self.info.used_blocks += 1;
+            self.info.used_size += len;
+            self.free(block.cast::<u8>().add(HEADER));
+        }
+        len
     }
 
     /// The block behind `block` in memory.
@@ -368,6 +401,25 @@ mod tests {
                 .allocate(Layout::from_size_align(100, 32).unwrap())
                 .is_null()
         );
+    }
+
+    #[test]
+    fn continued_regions_merge() {
+        let mut memory = vec![0u64; 128];
+        let start = memory.as_mut_ptr().cast::<u8>();
+        let mut heap = Heap::new();
+        // SAFETY: both halves belong to the vector, which outlives the heap.
+        unsafe {
+            heap.add_region(start, 512);
+            assert_eq!(heap.add_region(start.add(512), 512), 512);
+        }
+        assert_eq!(heap.info().free_blocks, 1);
+        let layout = Layout::from_size_align(900, 8).unwrap();
+        let block = heap.allocate(layout);
+        assert!(!block.is_null());
+        // SAFETY: the block is live.
+        unsafe { heap.free(block) };
+        assert_eq!((heap.info().free_blocks, heap.info().used_blocks), (1, 0));
     }
 
     #[test]

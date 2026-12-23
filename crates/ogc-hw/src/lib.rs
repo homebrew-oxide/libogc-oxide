@@ -20,6 +20,7 @@ pub mod cache;
 pub mod context;
 pub mod dma;
 pub mod exception;
+pub mod gp;
 pub mod heap;
 pub mod interrupt;
 pub mod irq;

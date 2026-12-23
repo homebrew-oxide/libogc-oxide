@@ -12,3 +12,4 @@ wii = []
 
 [dependencies]
 bitflags.workspace = true
+ogc-gx.workspace = true

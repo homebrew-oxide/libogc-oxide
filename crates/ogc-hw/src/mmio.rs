@@ -127,6 +127,35 @@ impl<T: Value> Reg<T> {
     }
 }
 
+/// The registers of one device.
+#[derive(Clone, Copy, Debug)]
+pub struct Block {
+    base: u32,
+}
+
+impl Block {
+    /// # Safety
+    ///
+    /// `base` must be the physical address of a device. The caller promises to
+    /// use the registers so that the device only accesses memory that was lent to
+    /// it for that purpose.
+    pub const unsafe fn new(base: u32) -> Self {
+        Self { base }
+    }
+
+    /// 32-bit register at a byte offset.
+    pub const fn word(self, offset: u32) -> Reg<u32> {
+        // SAFETY: `new` passes the duty to the driver.
+        unsafe { Reg::new(self.base + offset) }
+    }
+
+    /// 16-bit register at a byte offset.
+    pub const fn half(self, offset: u32) -> Reg<u16> {
+        // SAFETY: `new` passes the duty to the driver.
+        unsafe { Reg::new(self.base + offset) }
+    }
+}
+
 /// Reads any 32-bit device register, then waits for the access to finish.
 ///
 /// # Safety

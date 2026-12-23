@@ -345,6 +345,41 @@ pub const RESET_CODE: Global<u8> = unsafe { Global::new(0x8000_30e2) };
 // SAFETY: see above.
 pub const PAD_RECALIBRATE: Global<u8> = unsafe { Global::new(0x8000_30e3) };
 
+/// Sets up the globals for a program that runs instead of the boot ROM.
+pub fn init_for_ipl(console_type: u32) {
+    let clock = if cfg!(feature = "wii") {
+        243_000_000
+    } else {
+        162_000_000
+    };
+    for addr in (0x8000_0000..0x8000_0100).chain(0x8000_3000..0x8000_3100) {
+        // SAFETY: the ranges cover globals only.
+        unsafe { Global::<u8>::new(addr) }.write(0);
+    }
+    let mut low = LOW_MEM.read();
+    low.boot_info.physical_memory = crate::mem::MEM1_SIZE;
+    low.boot_info.console_type = console_type;
+    low.simulated_memory = crate::mem::MEM1_SIZE;
+    low.bus_clock = clock;
+    low.core_clock = clock * 3;
+    LOW_MEM.write(low);
+    crate::cache::flush(crate::mem::LOW_MEM as usize, 0x100);
+    crate::cache::flush(crate::mem::LOW_MEM2 as usize, 0x100);
+}
+
+/// Tells the boot ROM that a restart was asked for.
+#[cfg(target_arch = "powerpc")]
+pub fn prepare_restart() {
+    for addr in [0x817f_fffc, 0x817f_fff8] {
+        // SAFETY: these are globals of the boot ROM above all programs.
+        unsafe { Global::<u32>::new(addr) }.write(0);
+    }
+    for (addr, value) in (0x8000_30e2..).zip([0, 0, 0, 1]) {
+        // SAFETY: see above.
+        unsafe { Global::<u8>::new(addr) }.write(value);
+    }
+}
+
 /// Clears the globals that tell the next program about this one.
 pub fn clear_for_reset() {
     const RANGES: [(u32, u32); 6] = [

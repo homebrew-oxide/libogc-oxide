@@ -3,6 +3,8 @@
 
 //! Write gather pipe, the path from the processor to the graphics FIFO.
 
+use ogc_gx::FifoSink;
+
 use crate::mem::WGPIPE;
 use crate::mmio::Value;
 use crate::spr::{self, Hid2, num};
@@ -57,28 +59,35 @@ impl WriteGatherPipe {
             self.u32(0);
         }
     }
+}
 
+impl FifoSink for WriteGatherPipe {
     #[inline(always)]
-    pub fn u8(&mut self, value: u8) {
+    fn u8(&mut self, value: u8) {
         // SAFETY: `new` covers what the graphics processor does with the data.
         unsafe { u8::store(WGPIPE, value) }
     }
 
     #[inline(always)]
-    pub fn u16(&mut self, value: u16) {
+    fn u16(&mut self, value: u16) {
         // SAFETY: `new` covers what the graphics processor does with the data.
         unsafe { u16::store(WGPIPE, value) }
     }
 
     #[inline(always)]
-    pub fn u32(&mut self, value: u32) {
+    fn u32(&mut self, value: u32) {
         // SAFETY: `new` covers what the graphics processor does with the data.
         unsafe { u32::store(WGPIPE, value) }
     }
 
     #[inline(always)]
-    pub fn f32(&mut self, value: f32) {
+    fn f32(&mut self, value: f32) {
         self.u32(value.to_bits());
+    }
+
+    #[inline(always)]
+    fn sync(&mut self) {
+        spr::sync();
     }
 }
 

@@ -115,6 +115,71 @@ impl core::fmt::Debug for DmaBuf {
     }
 }
 
+/// Zeroed memory that the processor accesses without the data cache, so that a
+/// device sees every write right away.
+pub struct UncachedBuf {
+    memory: DmaBuf,
+    words: *mut u32,
+}
+
+// SAFETY: the pointer refers to memory that the buffer owns.
+unsafe impl Send for UncachedBuf {}
+// SAFETY: shared references only read.
+unsafe impl Sync for UncachedBuf {}
+
+impl UncachedBuf {
+    /// Allocates a buffer and removes it from the cache.
+    pub fn zeroed(len: usize) -> Self {
+        let mut memory = DmaBuf::zeroed(len);
+        memory.flush();
+        let words = memory.padded_mut().as_mut_ptr();
+        #[cfg(target_arch = "powerpc")]
+        let words = core::ptr::with_exposed_provenance_mut::<u8>(crate::mem::k0_to_k1(
+            words.expose_provenance() as u32,
+        ) as usize);
+        Self {
+            memory,
+            words: words.cast(),
+        }
+    }
+
+    /// Physical address for a device.
+    pub fn physical(&self) -> u32 {
+        self.memory.physical()
+    }
+
+    /// Size in bytes.
+    pub fn len(&self) -> usize {
+        self.memory.len
+    }
+
+    /// Whether the buffer has no memory.
+    pub fn is_empty(&self) -> bool {
+        self.memory.len == 0
+    }
+
+    /// Whole 32-bit words of the buffer.
+    pub fn words(&self) -> &[u32] {
+        // SAFETY: the uncached mirror is as large as the buffer, which nothing
+        // accesses through the cache.
+        unsafe { core::slice::from_raw_parts(self.words, self.memory.len / 4) }
+    }
+
+    /// Whole 32-bit words of the buffer.
+    pub fn words_mut(&mut self) -> &mut [u32] {
+        // SAFETY: see `words`, and the reference is exclusive.
+        unsafe { core::slice::from_raw_parts_mut(self.words, self.memory.len / 4) }
+    }
+}
+
+impl core::fmt::Debug for UncachedBuf {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_tuple("UncachedBuf")
+            .field(&self.memory.len)
+            .finish()
+    }
+}
+
 /// Whether a device can access the slice without touching neighbors.
 pub fn is_dma_safe(data: &[u8]) -> bool {
     data.as_ptr().addr().is_multiple_of(cache::LINE) && data.len().is_multiple_of(cache::LINE)

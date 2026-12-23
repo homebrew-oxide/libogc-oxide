@@ -24,6 +24,9 @@ pub const IO_DI: u32 = IO_PPC | 0x6000;
 pub const IO_SI: u32 = IO_PPC | 0x6400;
 pub const IO_EXI: u32 = IO_PPC | 0x6800;
 pub const IO_AI: u32 = IO_PPC | 0x6c00;
+/// Registers of the chip around the I/O processor of the Wii that programs may use.
+#[cfg(feature = "wii")]
+pub const IO_HOLLYWOOD_PPC: u32 = 0x0d80_0000;
 /// Physical address of the write gather pipe.
 pub const WGPIPE: u32 = 0x0c00_8000;
 

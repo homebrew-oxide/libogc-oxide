@@ -71,6 +71,18 @@ unsafe extern "C" fn __ogc_shelter_args() -> usize {
     }
 }
 
+/// Whether the program runs instead of the boot ROM, which prepares nothing then.
+/// Such programs are linked with `--defsym=__ogc_replaces_ipl=1`.
+#[doc(alias = "__isIPL")]
+#[cfg(target_arch = "powerpc")]
+pub fn replaces_ipl() -> bool {
+    unsafe extern "C" {
+        static __ogc_replaces_ipl_value: u32;
+    }
+    // SAFETY: a constant in the program.
+    unsafe { (&raw const __ogc_replaces_ipl_value).read_volatile() != 0 }
+}
+
 /// Resets the console through the processor interface.
 #[doc(alias = "PPCHotReset")]
 #[cfg(target_arch = "powerpc")]
@@ -90,8 +102,11 @@ pub fn hot_reset(code: u32) -> ! {
 /// stopped writing to memory.
 #[cfg(target_arch = "powerpc")]
 pub unsafe fn jump_to_stub() -> ! {
-    // SAFETY: the caller checked that the stub exists.
+    use crate::spr::{Msr, msr, set_msr};
+    // SAFETY: the caller checked that the stub exists. It runs with interrupts off
+    // and may use floating point.
     unsafe {
+        set_msr(msr().difference(Msr::EE) | Msr::FP | Msr::RI);
         let stub =
             core::mem::transmute::<usize, extern "C" fn() -> !>(crate::mem::BOOTSTUB as usize);
         stub()
@@ -150,6 +165,11 @@ core::arch::global_asm!(
     "mtlr 0",
     "bl __ogc_start",
     "5: b 5b",
+    ".section .rodata.__ogc_replaces_ipl_value, \"a\", @progbits",
+    ".balign 4",
+    ".weak __ogc_replaces_ipl",
+    ".global __ogc_replaces_ipl_value",
+    "__ogc_replaces_ipl_value: .long __ogc_replaces_ipl",
     //
     ".section .bss.__ogc_stacks, \"aw\", @nobits",
     ".balign 32",
