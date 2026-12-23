@@ -1,0 +1,16 @@
+[package]
+name = "ogc-keyboard"
+description = "USB keyboards and key maps for the Wii"
+version.workspace = true
+edition.workspace = true
+license = "Zlib AND BSD-2-Clause"
+repository.workspace = true
+
+[features]
+# Adds the keyboard of a running Wii.
+wii = ["dep:ogc", "ogc/wii"]
+
+[dependencies]
+bitflags.workspace = true
+ogc = { workspace = true, optional = true }
+ogc-core.workspace = true

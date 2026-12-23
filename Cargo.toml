@@ -9,6 +9,7 @@ members = [
     "crates/ogc-gx",
     "crates/ogc-hw",
     "crates/ogc-iso9660",
+    "crates/ogc-keyboard",
     "crates/ogc-lwip",
     "crates/ogc-sd",
     "crates/ogc-smb",

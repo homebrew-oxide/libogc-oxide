@@ -89,6 +89,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ogc-keyboard"
+version = "0.1.0"
+dependencies = [
+ "bitflags",
+ "ogc",
+ "ogc-core",
+]
+
+[[package]]
 name = "ogc-lwip"
 version = "0.1.0"
 dependencies = [
