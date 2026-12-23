@@ -20,6 +20,7 @@ pub mod card;
 pub mod clock;
 pub mod color;
 pub mod console;
+pub mod disc;
 pub mod dsp;
 mod font;
 pub mod ipc;

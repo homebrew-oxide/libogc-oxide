@@ -79,7 +79,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ogc-iso9660"
+version = "0.1.0"
+dependencies = [
+ "ogc-core",
+]
+
+[[package]]
 name = "ogc-lwip"
+version = "0.1.0"
+dependencies = [
+ "bitflags",
+]
+
+[[package]]
+name = "ogc-smb"
 version = "0.1.0"
 dependencies = [
  "bitflags",

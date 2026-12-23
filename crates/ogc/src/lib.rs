@@ -56,6 +56,7 @@ pub mod video;
 #[cfg(feature = "wii")]
 pub mod wiilaunch;
 
+pub use ogc_core::disc;
 pub use ogc_gu as gu;
 pub use ogc_hw as hw;
 pub use ogc_tpl as tpl;

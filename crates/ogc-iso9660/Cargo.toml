@@ -1,0 +1,10 @@
+[package]
+name = "ogc-iso9660"
+description = "Reader for ISO 9660 discs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ogc-core.workspace = true
