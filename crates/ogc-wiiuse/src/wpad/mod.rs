@@ -175,6 +175,10 @@ pub struct Settings {
     /// Sensitivity of the camera from 1 to 5.
     pub ir_sensitivity: u8,
     /// Update for the firmware of the Bluetooth controller: its body and its end.
+    /// The C library contains one and always sends it. This crate does not
+    /// contain it, so that a program without its own copy passes `None`. The
+    /// controller then keeps the firmware that it has, and pads connect in the
+    /// same way.
     pub patch: Option<(Vec<u8>, Vec<u8>)>,
 }
 
@@ -188,8 +192,7 @@ pub enum PadEvent {
     ShutDown,
     /// A pad is ready for use.
     Connected(Channel),
-    /// The connection to a pad ended. If somebody turned the pad off, the
-    /// console also sees its power button pressed for about a second.
+    /// The connection to a pad ended.
     Closed(Channel),
     /// The link to a pad ended.
     #[doc(alias(
@@ -327,6 +330,10 @@ pub struct Wpad<T> {
     /// saved pads if somebody holds it. Otherwise it only causes
     /// [`PadEvent::SyncButton`].
     pub handles_sync_button: bool,
+    /// Whether turning a remote off counts as the power button of the console.
+    /// Otherwise it only causes [`PadEvent::Disconnected`]. `Pads` takes care of
+    /// both.
+    pub handles_power_button: bool,
 }
 
 impl<T: Transport> Wpad<T> {
@@ -354,6 +361,7 @@ impl<T: Transport> Wpad<T> {
             idle_timeout: DEFAULT_IDLE_TIMEOUT,
             events: VecDeque::new(),
             handles_sync_button: true,
+            handles_power_button: true,
         })
     }
 

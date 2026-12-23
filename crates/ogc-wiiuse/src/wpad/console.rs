@@ -11,11 +11,14 @@ use ogc::thread::{self, Builder, JoinHandle, Priority};
 use ogc::{conf, ipc, system, time, usb};
 use ogc_bt::usb::{Controller, Packet, Receiver};
 
-use super::{Error, PadEvent, Settings, Wpad};
+use super::{Error, PadEvent, Settings, Wpad, disconnect_reason};
 use crate::speaker::CHUNK_INTERVAL;
 
 /// Time for the controller to reset at the end.
 const RESET_TIMEOUT: Duration = Duration::from_millis(500);
+
+/// Time after the end of a connection that belongs to the button of the remote.
+const POWER_BUTTON_PAUSE: Duration = Duration::from_millis(200);
 
 /// Above the main thread, so that packets do not wait for the program.
 const PRIORITY: Priority = Priority::new(0x20);
@@ -128,6 +131,19 @@ fn on_reset(last: bool) -> bool {
     true
 }
 
+/// Tells the console about the end of a connection. A remote that is turned off
+/// also presses the power button of the console for about a second.
+fn follow_power_button(event: PadEvent, is_power_button: bool) {
+    match event {
+        PadEvent::Closed(_) => system::ignore_power_button(POWER_BUTTON_PAUSE),
+        PadEvent::Disconnected {
+            reason: disconnect_reason::POWER_OFF,
+            ..
+        } if is_power_button => system::press_power_button(),
+        _ => {}
+    }
+}
+
 fn read_settings(patch: Option<(Vec<u8>, Vec<u8>)>) -> ipc::Result<Settings> {
     conf::init()?;
     Ok(Settings {
@@ -148,6 +164,7 @@ fn run(shared: &Shared, receiver: &Receiver) {
         let passed = time::between(last_chunk, time::ticks());
         let packet = receiver.receive(chunk.saturating_sub(passed));
         let mut wpad = shared.wpad.lock();
+        let old_events = wpad.events.len();
         // A failure concerns one packet or one pad.
         let _ = match packet {
             Some(Packet::Event(packet)) => wpad.handle_event(&packet),
@@ -163,8 +180,13 @@ fn run(shared: &Shared, receiver: &Receiver) {
             last_second = now;
             let _ = wpad.tick();
         }
+        let events: Vec<_> = wpad.events.iter().skip(old_events).copied().collect();
+        let is_power_button = wpad.handles_power_button;
         let devices = wpad.changed_devices().copied();
         drop(wpad);
+        for event in events {
+            follow_power_button(event, is_power_button);
+        }
         if let Some(devices) = devices {
             let _ = conf::set_pad_devices(&devices).and_then(|()| conf::save());
         }
@@ -173,7 +195,35 @@ fn run(shared: &Shared, receiver: &Receiver) {
 
 #[cfg(test)]
 mod tests {
+    use core::sync::atomic::AtomicU32;
+
+    use ogc_bt::hci::Status;
+
     use super::*;
+    use crate::wpad::Channel;
+
+    static PRESSED: AtomicU32 = AtomicU32::new(0);
+
+    #[test]
+    fn remotes_press_the_power_button() {
+        system::set_power_callback(Some(|| {
+            PRESSED.fetch_add(1, Ordering::Relaxed);
+        }));
+        let ended = |reason: Status| PadEvent::Disconnected {
+            channel: Channel::One,
+            reason,
+        };
+        follow_power_button(ended(disconnect_reason::TIMEOUT), true);
+        follow_power_button(ended(disconnect_reason::POWER_OFF), false);
+        assert_eq!(PRESSED.load(Ordering::Relaxed), 0);
+        follow_power_button(ended(disconnect_reason::POWER_OFF), true);
+        assert_eq!(PRESSED.load(Ordering::Relaxed), 1);
+        // The console reports the same button on its own.
+        follow_power_button(PadEvent::Closed(Channel::One), true);
+        system::press_power_button();
+        assert_eq!(PRESSED.load(Ordering::Relaxed), 1);
+        system::set_power_callback(None);
+    }
 
     #[test]
     fn a_reset_without_pads_does_not_wait() {
