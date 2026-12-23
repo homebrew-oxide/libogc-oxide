@@ -8,6 +8,7 @@ use core::time::Duration;
 
 use ogc_core::rom_font::{Encoding, RomFont};
 use ogc_core::sram::{SRAM_SIZE, Sram};
+use ogc_hw::cache;
 use ogc_hw::interrupt::IrqCell;
 
 use crate::exi::{self, Bus, Channel, Device, Speed};
@@ -50,15 +51,16 @@ pub fn font_encoding() -> Encoding {
     }
 }
 
-/// Loads the font that is built into the console. Emulators only have one when
-/// their user provides a boot ROM.
+/// Loads the font that is built into the console. An emulator may have none.
 #[doc(alias = "SYS_InitFont")]
 #[doc(alias = "__SYS_LoadFont")]
 pub fn load_font() -> Option<RomFont> {
     let (offset, len) = font_encoding().rom_range();
     let mut data = vec![0; len];
     read_rom(offset, &mut data);
-    RomFont::new(data)
+    let font = RomFont::unpack(&data)?;
+    cache::store_slice(font.image());
+    Some(font)
 }
 
 /// Reads the counter of the clock chip in seconds.

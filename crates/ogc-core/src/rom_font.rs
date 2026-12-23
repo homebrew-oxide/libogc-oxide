@@ -5,8 +5,12 @@
 
 use alloc::vec::Vec;
 
+use crate::yay0;
+
 /// Size of the header in bytes, including the four intensities at its end.
 const HEADER: usize = 48;
+/// Alignment of a texture.
+const ALIGN: usize = 32;
 
 /// Character encoding of the built-in font.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,7 +34,7 @@ impl Encoding {
 /// Position of a character in the texture of a [`RomFont`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Glyph<'a> {
-    /// Texture sheet in the I4 format.
+    /// Texture sheet in the I4 format, aligned to 32 bytes.
     pub sheet: &'a [u8],
     /// Left edge in the sheet.
     pub x: u16,
@@ -45,17 +49,25 @@ pub struct Glyph<'a> {
 #[doc(alias = "_sys_fontheader")]
 #[doc(alias = "SYS_FONTSIZE_ANSI")]
 #[doc(alias = "SYS_FONTSIZE_SJIS")]
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct RomFont {
     data: Vec<u8>,
+    /// The texture from `start` on. The bytes before it align it.
     image: Vec<u8>,
+    start: usize,
 }
 
 impl RomFont {
-    /// Unpacks a font after `Yay0` decompression. Returns `None` when tables lie
-    /// outside of the data.
+    /// Unpacks a font as it is in read-only memory. Returns `None` when the data is
+    /// damaged.
     #[doc(alias = "SYS_InitFont")]
     #[doc(alias = "__SYS_LoadFont")]
+    pub fn unpack(packed: &[u8]) -> Option<RomFont> {
+        Self::new(yay0::decompress(packed)?)
+    }
+
+    /// Unpacks the texture of a font after `Yay0` decompression. Returns `None`
+    /// when tables lie outside of the data.
     #[doc(alias = "__expand_font")]
     pub fn new(data: Vec<u8>) -> Option<RomFont> {
         if data.len() < HEADER {
@@ -64,6 +76,7 @@ impl RomFont {
         let mut font = RomFont {
             data,
             image: Vec::new(),
+            start: 0,
         };
         let packed = font.data.get(font.u32(36) as usize..)?;
         let full = font.u32(40) as usize;
@@ -76,10 +89,11 @@ impl RomFont {
             shades[usize::from(bits >> 2 & 3)] & 0xf0 | shades[usize::from(bits & 3)] & 0x0f
         };
         let packed = packed.get(..full / 2)?;
-        font.image = packed
-            .iter()
-            .flat_map(|b| [pair(b >> 4), pair(*b)])
-            .collect();
+        let mut image = Vec::<u8>::with_capacity(full + ALIGN);
+        font.start = image.as_ptr().align_offset(ALIGN);
+        image.resize(font.start, 0);
+        image.extend(packed.iter().flat_map(|b| [pair(b >> 4), pair(*b)]));
+        font.image = image;
         Some(font)
     }
 
@@ -133,9 +147,9 @@ impl RomFont {
         (self.u16(30), self.u16(32))
     }
 
-    /// All texture sheets in the I4 format.
+    /// All texture sheets in the I4 format, aligned to 32 bytes.
     pub fn image(&self) -> &[u8] {
-        &self.image
+        &self.image[self.start..]
     }
 
     /// Finds a character. Unknown ones show the replacement of the font.
@@ -152,7 +166,7 @@ impl RomFont {
         let size = self.u32(20) as usize;
         let (width, height) = self.cell_size();
         Some(Glyph {
-            sheet: self.image.get(sheet * size..(sheet + 1) * size)?,
+            sheet: self.image().get(sheet * size..(sheet + 1) * size)?,
             x: rest % self.columns() * width,
             y: rest / self.columns() * height,
             width: *self
@@ -186,7 +200,7 @@ mod tests {
     use super::*;
 
     /// Two characters of 8 by 8 pixels in one sheet of 16 by 8.
-    fn font() -> RomFont {
+    fn data() -> Vec<u8> {
         let mut data = Vec::new();
         for v in [
             0u16,
@@ -216,7 +230,37 @@ mod tests {
         data.extend([5, 6]);
         data.extend([0b00_01_10_11; 16]);
         data.extend([0b11_11_00_00; 16]);
-        RomFont::new(data).unwrap()
+        data
+    }
+
+    fn font() -> RomFont {
+        RomFont::new(data()).unwrap()
+    }
+
+    #[test]
+    fn unpacks_the_data_of_the_chip() {
+        let data = data();
+        // Nothing but plain bytes, with one bit for each.
+        let masks = data.len().div_ceil(32) * 4;
+        let start = (16 + masks as u32).to_be_bytes();
+        let mut packed = b"Yay0".to_vec();
+        packed.extend((data.len() as u32).to_be_bytes());
+        packed.extend(start);
+        packed.extend(start);
+        packed.resize(16 + masks, 0xff);
+        packed.extend(&data);
+        let font = RomFont::unpack(&packed).unwrap();
+        assert_eq!(font.image(), self::font().image());
+        assert!(RomFont::unpack(&data).is_none());
+    }
+
+    #[test]
+    fn sheets_can_be_textures() {
+        // Several at once, as one may be aligned by chance.
+        for font in [(); 8].map(|()| font()) {
+            assert_eq!(font.image().len(), 64);
+            assert!(font.image().as_ptr().addr().is_multiple_of(ALIGN));
+        }
     }
 
     #[test]

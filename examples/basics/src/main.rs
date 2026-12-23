@@ -298,6 +298,25 @@ fn check_heap() -> bool {
     )
 }
 
+/// It is fine if an emulator has no font.
+fn check_font() -> bool {
+    let Some(font) = system::load_font() else {
+        return show("font", true, format_args!("none"));
+    };
+    let (width, height) = font.cell_size();
+    let glyph = font.glyph(b'A'.into());
+    let ok = glyph.is_some_and(|glyph| {
+        u16::from(glyph.width) <= width
+            && glyph.sheet.as_ptr().addr().is_multiple_of(32)
+            && glyph.sheet.iter().any(|&texels| texels != 0)
+    });
+    show(
+        "font",
+        ok,
+        format_args!("characters of up to {width} by {height} pixels"),
+    )
+}
+
 /// It is fine if nothing is connected.
 fn check_pads() -> bool {
     let mut connected = pad::scan();
@@ -348,6 +367,7 @@ fn main() {
         & check_time()
         & check_interrupts()
         & check_heap()
+        & check_font()
         & hardware::check()
         & check_pads();
     show(
