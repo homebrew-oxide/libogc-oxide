@@ -66,11 +66,9 @@ static STATE: IrqCell<State> = IrqCell::new(State {
 /// Starts to read the controllers.
 #[doc(alias = "PAD_Init")]
 pub fn init() {
-    let first = STATE.with(|s| {
-        s.recalibrate = PortSet::all();
-        !core::mem::replace(&mut s.ready, true)
-    });
+    let first = STATE.with(|s| !core::mem::replace(&mut s.ready, true));
     if first {
+        STATE.with(|s| s.recalibrate = PortSet::all());
         si::refresh_sampling_rate();
         system::on_reset(127, |last| {
             set_input_callback(None);
@@ -419,5 +417,17 @@ fn on_check(port: Port, kind: Type) {
         );
     } else {
         disable(port);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_first_start_calibrates() {
+        STATE.with(|s| s.ready = true);
+        init();
+        assert!(STATE.with(|s| s.recalibrate.is_empty()));
     }
 }
