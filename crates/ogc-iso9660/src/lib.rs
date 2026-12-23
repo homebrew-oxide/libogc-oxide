@@ -5,6 +5,9 @@
 //!
 //! [`Volume::mount`] takes any [`Disc`]. Paths use `/`, letter case does not
 //! matter, and a path without a leading `/` starts at the current directory.
+//!
+//! A volume is also a [`FileSystem`](ogc_fs::FileSystem), so `fs::mount` of the crate
+//! `ogc` gives it a name.
 #![no_std]
 #![forbid(unsafe_code)]
 
@@ -15,6 +18,8 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use ogc_core::disc::Disc;
+
+mod device;
 
 /// Bytes per sector of a volume.
 pub const SECTOR_SIZE: usize = 0x800;
@@ -139,6 +144,8 @@ pub struct Volume<D> {
     reader: Reader<D>,
     names: Names,
     label: String,
+    /// Size of the volume.
+    sectors: u32,
     directories: Vec<Directory>,
     current: usize,
 }
@@ -203,6 +210,7 @@ impl<D: Disc> Volume<D> {
             reader,
             names,
             label,
+            sectors: be_u32(&descriptor, 84),
             directories,
             current: 0,
         })

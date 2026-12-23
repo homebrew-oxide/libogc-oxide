@@ -28,6 +28,7 @@ dependencies = [
  "bitflags",
  "ogc-core",
  "ogc-debug",
+ "ogc-fs",
  "ogc-gu",
  "ogc-gx",
  "ogc-hw",
@@ -82,6 +83,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ogc-fs"
+version = "0.1.0"
+
+[[package]]
 name = "ogc-gu"
 version = "0.1.0"
 dependencies = [
@@ -109,6 +114,7 @@ name = "ogc-iso9660"
 version = "0.1.0"
 dependencies = [
  "ogc-core",
+ "ogc-fs",
 ]
 
 [[package]]

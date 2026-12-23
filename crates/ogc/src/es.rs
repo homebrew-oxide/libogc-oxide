@@ -5,6 +5,8 @@
 //!
 //! Signed structures are passed as bytes. [`title`](ogc_core::title) decodes them.
 //! Keys, certificates and other data of the console never come with the library.
+//!
+//! [`Contents`] connects this module to [`fs`].
 
 use alloc::string::String;
 use alloc::vec;
@@ -14,8 +16,9 @@ use ogc_hw::interrupt::IrqCell;
 
 pub use ogc_core::title::*;
 
+use crate::fs;
 use crate::ipc::{self, Device, DmaBuf, Error, Fd, Mode, Result, Whence};
-use crate::isfs;
+use crate::isfs::{self, flash};
 
 /// Error codes of this module.
 pub mod error {
@@ -854,4 +857,80 @@ fn content_info(path: ContentPath, running: u64) -> Result<Content> {
 /// Describes a content without opening it.
 pub fn content(path: ContentPath) -> Result<Content> {
     content_info(path, title_id()?)
+}
+
+/// The contents of titles as a device for [`fs::mount`](crate::fs::mount).
+///
+/// Paths have the format of [`ContentPath`], so the usual name is `es`. The device
+/// can only read files, and does not list them.
+#[derive(Clone, Copy, Debug)]
+pub struct Contents;
+
+fn content_path(path: &str) -> fs::Result<ContentPath> {
+    let path = path.trim_start_matches('/');
+    // Only a path with a title keeps its slash.
+    let start = if path.contains('/') { "es:/" } else { "es:" };
+    ContentPath::parse(&[start, path].concat()).ok_or(fs::Error::InvalidPath)
+}
+
+fn file_metadata(content: &Content) -> fs::Metadata {
+    fs::Metadata {
+        inode: content.id.into(),
+        ..fs::Metadata::new(fs::EntryKind::File, content.size)
+    }
+}
+
+impl fs::FileSystem for Contents {
+    type File = ContentFile;
+
+    fn open(&mut self, path: &str, options: &fs::OpenOptions) -> fs::Result<ContentFile> {
+        if options.can_change() {
+            return Err(fs::Error::ReadOnly);
+        }
+        ContentFile::open(content_path(path)?).map_err(flash::error)
+    }
+
+    fn read(
+        &mut self,
+        file: &mut ContentFile,
+        offset: u64,
+        buffer: &mut [u8],
+    ) -> fs::Result<usize> {
+        if offset >= file.content.size {
+            return Ok(0);
+        }
+        let to = i32::try_from(offset).map_err(|_| fs::Error::InvalidInput)?;
+        file.seek(to, Whence::Start).map_err(flash::error)?;
+        Ok(file.read(buffer).map_err(flash::error)? as usize)
+    }
+
+    fn file_metadata(&mut self, file: &mut ContentFile) -> fs::Result<fs::Metadata> {
+        Ok(file_metadata(&file.content))
+    }
+
+    fn metadata(&mut self, path: &str) -> fs::Result<fs::Metadata> {
+        let content = content(content_path(path)?).map_err(flash::error)?;
+        Ok(file_metadata(&content))
+    }
+
+    fn read_dir(&mut self, _: &str) -> fs::Result<Vec<fs::DirEntry>> {
+        Err(fs::Error::Unsupported)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paths_of_the_device_name_contents() {
+        let path = |title, content| Ok(ContentPath { title, content });
+        assert_eq!(content_path("/4"), path(None, ContentKey::Index(4)));
+        assert_eq!(content_path("/ID33"), path(None, ContentKey::Id(0x33)));
+        assert_eq!(
+            content_path("/100000002/ID33"),
+            path(Some(0x1_0000_0002), ContentKey::Id(0x33))
+        );
+        assert_eq!(content_path("/"), Err(fs::Error::InvalidPath));
+    }
 }

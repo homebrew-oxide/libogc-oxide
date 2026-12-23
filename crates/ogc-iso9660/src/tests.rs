@@ -116,6 +116,7 @@ fn image(joliet: bool) -> Image {
         label.extend(encode(" "));
     }
     descriptor[40..72].copy_from_slice(&label);
+    descriptor[84..88].copy_from_slice(&(SECTORS as u32).to_be_bytes());
     descriptor[136..140].copy_from_slice(&(table.len() as u32).to_be_bytes());
     descriptor[148..152].copy_from_slice(&TABLE.to_be_bytes());
     let root_size = 2 * SECTOR_SIZE as u32;
@@ -277,4 +278,42 @@ fn broken_volumes_are_rejected() {
     other.data[first + 60 * 34] = 200;
     let mut volume = Volume::mount(other).ok().unwrap();
     assert_eq!(volume.read_dir("sub/nested").unwrap_err(), Error::Corrupt);
+}
+
+#[test]
+fn works_as_a_device() {
+    use ogc_fs::{EntryKind, Error, FileSystem, OpenOptions};
+
+    fn check(volume: &mut impl FileSystem) {
+        let options = OpenOptions::new().read(true);
+        let mut file = volume.open("/large.bin", &options).ok().unwrap();
+        let mut buffer = [0; 8];
+        let end = u64::from(LARGE_SIZE);
+        assert_eq!(volume.read(&mut file, end - 3, &mut buffer), Ok(3));
+        assert_eq!(buffer[2], large(LARGE_SIZE as usize - 1));
+        assert_eq!(volume.read(&mut file, 0, &mut buffer), Ok(8));
+        assert_eq!(volume.read(&mut file, end + 1, &mut buffer), Ok(0));
+        assert_eq!(volume.read(&mut file, 1 << 32, &mut buffer), Ok(0));
+        let metadata = volume.file_metadata(&mut file).unwrap();
+        assert_eq!(metadata, volume.metadata("/Large.bin").unwrap());
+        assert_eq!((metadata.size, metadata.inode), (end, LARGE.into()));
+
+        let entries = volume.read_dir("/").unwrap();
+        assert_eq!(entries[2].name, "SUB");
+        assert_eq!(entries[2].metadata.kind, EntryKind::Directory);
+        assert_eq!(entries[2].metadata, volume.metadata("/sub").unwrap());
+
+        let write = volume.open("/hello.txt", &options.write(true));
+        assert_eq!(write.err(), Some(Error::ReadOnly));
+        assert_eq!(
+            volume.open("/sub", &options).err(),
+            Some(Error::IsADirectory)
+        );
+        assert_eq!(volume.metadata("/a"), Err(Error::NotFound));
+        assert_eq!(volume.remove_file("/hello.txt"), Err(Error::ReadOnly));
+        let space = volume.space().unwrap();
+        assert_eq!((space.free, space.total), (0, 29 * 2048));
+    }
+
+    check(&mut Volume::mount(image(true)).ok().unwrap());
 }

@@ -31,6 +31,7 @@ pub mod dvd;
 #[cfg(feature = "wii")]
 pub mod es;
 pub mod exi;
+pub mod fs;
 pub mod gx;
 pub mod heap;
 #[cfg(feature = "wii")]

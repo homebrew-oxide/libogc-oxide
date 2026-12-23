@@ -8,3 +8,4 @@ repository.workspace = true
 
 [dependencies]
 ogc-core.workspace = true
+ogc-fs.workspace = true

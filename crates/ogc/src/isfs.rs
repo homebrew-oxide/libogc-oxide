@@ -5,6 +5,8 @@
 //!
 //! Functions return a [`Request`]: [`wait`](Request::wait) sleeps until the
 //! service is done, and [`then`](Request::then) calls a function.
+//!
+//! [`Flash`] connects this module to [`fs`](crate::fs).
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -14,7 +16,11 @@ use ogc_hw::interrupt::IrqCell;
 
 pub use ogc_core::nand::{Attributes, Permission, Stats};
 
+pub use flash::{Flash, FlashFile};
+
 use crate::ipc::{self, Device, DmaBuf, Error, Fd, Mode, Reply, Request, Result, Whence};
+
+pub(crate) mod flash;
 
 /// Error codes of this module.
 pub mod error {

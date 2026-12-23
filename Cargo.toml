@@ -8,6 +8,7 @@ members = [
     "crates/ogc-core",
     "crates/ogc-debug",
     "crates/ogc-di",
+    "crates/ogc-fs",
     "crates/ogc-gu",
     "crates/ogc-gx",
     "crates/ogc-hw",
@@ -36,6 +37,7 @@ ogc-aesnd = { path = "crates/ogc-aesnd" }
 ogc-bt = { path = "crates/ogc-bt" }
 ogc-core = { path = "crates/ogc-core" }
 ogc-debug = { path = "crates/ogc-debug" }
+ogc-fs = { path = "crates/ogc-fs" }
 ogc-gu = { path = "crates/ogc-gu" }
 ogc-gx = { path = "crates/ogc-gx" }
 ogc-hw = { path = "crates/ogc-hw" }
