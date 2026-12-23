@@ -172,8 +172,10 @@ pub const ENDPOINT_BULK: u8 = 0x02;
 pub const ENDPOINT_INTERRUPT: u8 = 0x03;
 /// Direction bit in the address of endpoints that send to the host.
 #[doc(alias = "USB_ENDPOINT_IN")]
-#[doc(alias = "USB_ENDPOINT_OUT")]
 pub const ENDPOINT_IN: u8 = 0x80;
+/// The same bit of endpoints that receive from the host.
+#[doc(alias = "USB_ENDPOINT_OUT")]
+pub const ENDPOINT_OUT: u8 = 0x00;
 
 /// First part of a control transfer. The length follows from its data.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -662,6 +664,11 @@ mod tests {
         assert_eq!(mouse.extra, MOUSE[18..27]);
         assert_eq!(mouse.endpoints, [endpoint(0x81, 4)]);
         assert!(mouse.endpoints[0].is_to_host());
+        let output = Endpoint {
+            address: ENDPOINT_OUT | 1,
+            ..Endpoint::default()
+        };
+        assert!(!output.is_to_host());
         let hid = HidDescriptor::parse(&mouse.extra).unwrap();
         assert_eq!((hid.version, hid.report_len()), (0x110, Some(72)));
     }

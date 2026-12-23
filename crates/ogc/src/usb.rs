@@ -14,7 +14,7 @@ use alloc::vec::Vec;
 use ogc_core::usb::Message;
 pub use ogc_core::usb::{
     Configuration, DeviceDescriptor, DeviceEntry, ENDPOINT_BULK, ENDPOINT_HALT, ENDPOINT_IN,
-    ENDPOINT_INTERRUPT, Endpoint, HidDescriptor, Interface, Setup, class, descriptor,
+    ENDPOINT_INTERRUPT, ENDPOINT_OUT, Endpoint, HidDescriptor, Interface, Setup, class, descriptor,
     descriptor_size, report, request, request_type,
 };
 use ogc_hw::interrupt::IrqCell;
