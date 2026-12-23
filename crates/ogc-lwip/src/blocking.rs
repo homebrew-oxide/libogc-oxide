@@ -45,6 +45,9 @@ impl<H: Shared> Sockets<H> {
     #[doc(alias = "net_getsockopt")]
     #[doc(alias = "net_setsockopt")]
     #[doc(alias = "net_ioctl")]
+    #[doc(alias = "lwip_getsockopt")]
+    #[doc(alias = "lwip_setsockopt")]
+    #[doc(alias = "lwip_ioctl")]
     pub fn with<T>(&self, action: impl FnOnce(&mut Stack) -> T) -> T {
         self.host.with(action)
     }

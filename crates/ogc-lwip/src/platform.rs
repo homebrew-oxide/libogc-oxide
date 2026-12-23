@@ -10,6 +10,7 @@ use crate::{InterfaceId, Packet, Stack};
 /// Clock that never goes back.
 pub trait Clock {
     /// Time since any fixed point.
+    #[doc(alias = "sys_now")]
     fn now(&self) -> Duration;
 }
 
@@ -29,6 +30,7 @@ impl<F: FnMut() -> u32> Random for F {
 
 /// Way to let time pass.
 pub trait Sleep {
+    #[doc(alias = "sys_msleep")]
     fn sleep(&self, duration: Duration);
 }
 

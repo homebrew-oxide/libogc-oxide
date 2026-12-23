@@ -49,6 +49,7 @@ enum Handle {
 }
 
 #[doc(alias = "netsocket")]
+#[doc(alias = "netconn")]
 #[derive(Debug)]
 pub(crate) struct SocketState {
     handle: Handle,
@@ -355,6 +356,7 @@ impl Stack {
 
     /// Own address of a socket.
     #[doc(alias = "net_getsockname")]
+    #[doc(alias = "lwip_getsockname")]
     pub fn socket_local_address(&self, socket: Socket) -> Result<SocketAddrV4, Error> {
         let address = match self.handle(socket)? {
             Handle::Stream(id) => self.tcp_local(id),
@@ -370,6 +372,7 @@ impl Stack {
 
     /// Address of the peer.
     #[doc(alias = "netconn_peer")]
+    #[doc(alias = "lwip_getpeername")]
     pub fn socket_peer_address(&self, socket: Socket) -> Result<SocketAddrV4, Error> {
         let address = match self.handle(socket)? {
             Handle::Stream(id) => self.tcp_remote(id),

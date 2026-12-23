@@ -183,6 +183,7 @@ impl Stack {
 
     /// Time of the next [`poll`](Self::poll) that has something to do, if no frame
     /// arrives before.
+    #[doc(alias = "tcp_timer_needed")]
     pub fn next_deadline(&self) -> Option<Duration> {
         if !self.net.loopback.is_empty() {
             return Some(self.net.now);
