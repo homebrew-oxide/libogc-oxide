@@ -1,11 +1,14 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/ogc",
     "crates/ogc-core",
     "crates/ogc-gu",
     "crates/ogc-gx",
     "crates/ogc-hw",
     "crates/ogc-tpl",
+    "examples/hello",
+    "examples/triangle",
 ]
 
 [workspace.package]
@@ -16,6 +19,7 @@ repository = "https://github.com/DevYukine/libogc-oxide"
 
 [workspace.dependencies]
 bitflags = "2"
+ogc = { path = "crates/ogc" }
 ogc-core = { path = "crates/ogc-core" }
 ogc-gu = { path = "crates/ogc-gu" }
 ogc-gx = { path = "crates/ogc-gx" }
