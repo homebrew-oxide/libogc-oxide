@@ -131,7 +131,7 @@ pub struct Sound {
 /// What happened to a voice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
-    /// The sound is over.
+    /// The sound is over, or this callback just stopped the voice.
     #[doc(alias = "VOICE_STATE_STOPPED")]
     Stopped,
     /// The next 2 ms of the voice are about to be mixed.
@@ -414,10 +414,10 @@ impl Mixer {
 
     /// Tells which part of the ring needs samples now. Fill it with
     /// [`read`](Self::read). The second value tells whether the voice stopped,
-    /// because all its samples were played.
-    pub fn refill(&mut self, voice: usize) -> (Option<Range<usize>>, bool) {
-        let channel = &mut self.channels[voice];
-        if !channel.is_used || channel.is_stopped {
+    /// because all its samples were played or the callback of a stream wants it.
+    pub fn refill(&mut self, mixed: Mixed) -> (Option<Range<usize>>, bool) {
+        let channel = &mut self.channels[mixed.voice];
+        if !channel.is_used {
             return (None, false);
         }
         if channel.is_drained() && channel.is_looped {
@@ -429,7 +429,8 @@ impl Mixer {
             channel.clear_ring();
             return (None, true);
         }
-        (due, false)
+        // Voices that were stopped before the callback ran do not count as drained.
+        (due, channel.is_stopped && mixed.is_drained)
     }
 
     /// Copies the next samples of a voice for its ring. Returns a number for
@@ -646,7 +647,7 @@ mod tests {
                     self.drained += 1;
                     more(&mut self.mixer, voice);
                 }
-                let (due, is_over) = self.mixer.refill(voice);
+                let (due, is_over) = self.mixer.refill(mixed);
                 self.stopped += usize::from(is_over);
                 if let Some(part) = due {
                     let ring = &mut self.rings[voice * RING_LEN..][..RING_LEN];
@@ -770,6 +771,26 @@ mod tests {
     }
 
     #[test]
+    fn callbacks_of_streams_can_stop_them() {
+        let mut player = Player::new();
+        player.mixer.allocate(1).unwrap();
+        player.mixer.set_stream(0, true);
+        player.mixer.play(0, sound(100, Format::Mono8));
+        for _ in 0..5 {
+            player.mix(&mut |mixer, voice| mixer.set_stopped(voice, true));
+        }
+        assert_eq!((player.drained, player.stopped), (1, 1));
+        // The program stops this one itself.
+        player.mixer.play(0, sound(100, Format::Mono8));
+        player.mixer.begin(0);
+        player.mixer.next_voice();
+        let (_, parameters) = player.mixer.hand_over(0).unwrap();
+        player.mixer.set_stopped(0, true);
+        let mixed = player.mixer.take_back(&parameters).unwrap();
+        assert_eq!(player.mixer.refill(mixed), (Some(0..RING_LEN), false));
+    }
+
+    #[test]
     fn delays_pauses_and_stops_hold_a_voice() {
         let mut player = Player::new();
         player.mixer.allocate(1).unwrap();
@@ -803,14 +824,15 @@ mod tests {
         let id = mixer.channels[0].id;
         mixer.set_delay(0, Duration::from_millis(1));
         mixer.play(0, sound(100, Format::Mono8));
-        assert!(!mixer.take_back(&parameters).unwrap().is_drained);
+        let mixed = mixer.take_back(&parameters).unwrap();
+        assert!(!mixed.is_drained);
         assert_eq!(mixer.channels[0].position, 0);
-        assert_eq!(mixer.refill(0), (Some(0..RING_LEN), false));
+        assert_eq!(mixer.refill(mixed), (Some(0..RING_LEN), false));
         // Samples of the earlier sound arrive late.
         mixer.set_running(0, id);
         assert!(!mixer.channels[0].is_running);
         mixer.free(0);
-        assert_eq!(mixer.refill(0), (None, false));
+        assert_eq!(mixer.refill(mixed), (None, false));
         assert!(mixer.hand_over(0).is_none());
         assert!(!mixer.is_owner(0, 1));
     }

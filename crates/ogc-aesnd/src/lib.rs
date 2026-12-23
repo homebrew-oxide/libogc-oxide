@@ -127,10 +127,10 @@ impl Engine {
     }
 
     /// Fills the ring of a voice. Returns whether the voice stopped.
-    fn refill(&mut self, voice: usize) -> bool {
-        let (due, is_over) = self.mixer.refill(voice);
+    fn refill(&mut self, mixed: Mixed) -> bool {
+        let (due, is_over) = self.mixer.refill(mixed);
         if let Some(part) = due {
-            self.rings.fill(&mut self.mixer, voice, part);
+            self.rings.fill(&mut self.mixer, mixed.voice, part);
         }
         is_over
     }
@@ -193,6 +193,8 @@ fn mix_next() {
             send(mail as u32);
             return;
         }
+        // Its callback just stopped the voice.
+        call(voice, Event::Stopped);
     }
     let has_voice = with_engine(|e| {
         let has_voice = e.mixer.has_voice();
@@ -222,7 +224,7 @@ fn on_event(_: Task, event: dsp::Event) {
             if mixed.is_drained {
                 call(mixed.voice, Event::Drained);
             }
-            if with_engine(|e| e.refill(mixed.voice)) == Some(true) {
+            if with_engine(|e| e.refill(mixed)) == Some(true) {
                 call(mixed.voice, Event::Stopped);
             }
             mix_next();
