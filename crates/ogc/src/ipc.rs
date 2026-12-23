@@ -26,6 +26,7 @@ use ogc_hw::mmio::{Block, Reg};
 pub use ogc_core::ipc::MAX_PATH;
 pub use ogc_hw::dma::DmaBuf;
 
+use crate::heap::Arena;
 use crate::kernel;
 use crate::sync::WaitQueue;
 
@@ -319,14 +320,69 @@ fn on_taken() {
     CHANNEL.with(pump);
 }
 
-/// Memory that the system program sets aside for requests.
+/// Memory that the system program sets aside for requests, without the part that
+/// [`HEAP`] has.
+static ARENA: IrqCell<Arena> = IrqCell::new(Arena { start: 0, end: 0 });
+
+/// Buffers of requests.
 static HEAP: SharedHeap = SharedHeap::new();
+
+/// Least amount that the heap takes from the arena.
+const CHUNK: usize = 0x4000;
+
+/// Memory for requests that nothing uses so far.
+#[doc(alias = "IPC_GetBufferLo")]
+#[doc(alias = "IPC_GetBufferHi")]
+pub fn arena() -> Arena {
+    ARENA.with(|a| *a)
+}
+
+/// Takes memory from the end of [`arena`] for good. [`buffer`] never uses it.
+pub fn reserve(size: usize, align: usize) -> Option<usize> {
+    ARENA.with(|a| a.take_high(size, align))
+}
+
+/// Replaces the arena.
+///
+/// # Safety
+///
+/// The range must be free memory in the cached mapping.
+#[doc(alias = "IPC_SetBufferLo")]
+#[doc(alias = "IPC_SetBufferHi")]
+#[allow(unsafe_code)]
+pub unsafe fn set_arena(arena: Arena) {
+    ARENA.with(|a| *a = arena);
+}
+
+/// Moves memory from the arena to the heap, enough for a buffer.
+fn grow(len: usize) -> bool {
+    // Room for block headers and alignment.
+    let Some(least) = len.checked_add(4 * cache::LINE) else {
+        return false;
+    };
+    let region = ARENA.with(|a| {
+        let start = a.start.next_multiple_of(cache::LINE);
+        let size = least
+            .next_multiple_of(CHUNK)
+            .min(a.end.saturating_sub(start) & !(cache::LINE - 1));
+        (size >= least).then(|| a.take_low(size, cache::LINE).map(|start| (start, size)))?
+    });
+    let Some((start, size)) = region else {
+        return false;
+    };
+    // SAFETY: the arena held this range, which nothing else uses.
+    #[allow(unsafe_code)]
+    let added = unsafe { HEAP.add_region(core::ptr::with_exposed_provenance_mut(start), size) };
+    added != 0
+}
 
 /// Allocates a zeroed buffer for requests. It is in the memory that the system
 /// program sets aside for them, unless that is full.
 #[doc(alias = "iosAlloc")]
 pub fn buffer(len: usize) -> DmaBuf {
-    DmaBuf::zeroed_in(&HEAP, len).unwrap_or_else(|| DmaBuf::zeroed(len))
+    DmaBuf::zeroed_in(&HEAP, len)
+        .or_else(|| grow(len).then(|| DmaBuf::zeroed_in(&HEAP, len)).flatten())
+        .unwrap_or_else(|| DmaBuf::zeroed(len))
 }
 
 /// Same as [`buffer`] with a copy of `data`.
@@ -896,14 +952,12 @@ pub(crate) fn init() {
         (0, _) | (_, 0) => (0x933e_0000, 0x9340_0000),
         range => range,
     };
-    let start = (start as usize).next_multiple_of(cache::LINE);
-    let len = (end as usize).saturating_sub(start);
-    // SAFETY: the system program leaves this memory to the running program, which
-    // only uses it here.
-    #[allow(unsafe_code)]
-    unsafe {
-        HEAP.add_region(core::ptr::with_exposed_provenance_mut(start), len)
-    };
+    ARENA.with(|a| {
+        *a = Arena {
+            start: start as usize,
+            end: end as usize,
+        };
+    });
     irq::set_handler(Irq::PiAcr, Some(on_interrupt));
     irq::enable(IrqMask::PI_ACR);
     CONTROL.write(control::IRQS | control::RELEASE);
@@ -969,6 +1023,26 @@ mod tests {
         let table = frame.physical() + 32;
         assert_eq!(words(&frame)[..8], [7, 0, 5, 9, 2, 1, table, 0]);
         assert_eq!(words(&frame)[8..14], [from, 2, 0, 0, to, 40]);
+    }
+
+    #[test]
+    fn buffers_come_from_the_arena() {
+        let memory = alloc::vec![0_u8; 0x1_0000].leak().as_mut_ptr();
+        let start = memory.expose_provenance();
+        let end = start + 0x1_0000;
+        // SAFETY: the memory is leaked, so nothing else uses it.
+        #[allow(unsafe_code)]
+        unsafe {
+            set_arena(Arena { start, end })
+        };
+        // Other tests may allocate at the same time.
+        let is_inside = |address| (start..end).contains(&address);
+        assert!(is_inside(buffer(0x3000).as_ptr().addr()));
+        assert!(arena().start >= start + 0x3000);
+        let reserved = reserve(0x1000, 32).unwrap();
+        assert!(is_inside(reserved) && arena().end == reserved);
+        assert_eq!(buffer(0x2_0000).len(), 0x2_0000);
+        assert_eq!(reserve(0x2_0000, 32), None);
     }
 
     #[test]

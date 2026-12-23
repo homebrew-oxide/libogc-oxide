@@ -20,6 +20,7 @@ use ogc_hw::mmio::Reg;
 use crate::dsp::{self, Control, DSP};
 use crate::kernel;
 use crate::sync::WaitQueue;
+use crate::thread;
 
 const SIZE: Reg<u16> = DSP.half(0x12);
 const MODE: Reg<u16> = DSP.half(0x16);
@@ -111,10 +112,45 @@ pub fn init() {
     });
 }
 
+/// Calls a function after [`init`], without a [`reset`] in between.
+fn with_state<R>(f: impl FnOnce(&mut Aram) -> R) -> R {
+    interrupt::free(|| {
+        init();
+        STATE.with(f)
+    })
+}
+
 /// Whether [`init`] ran.
 #[doc(alias = "AR_CheckInit")]
 pub fn is_ready() -> bool {
     STATE.with(|s| s.expansion.is_some())
+}
+
+/// Stops all transfers and forgets the size, the blocks of [`alloc`] and the chunk
+/// size. The next [`init`] measures the memory again, which overwrites a part of the
+/// memory in the expansion slot.
+#[doc(alias = "AR_Reset")]
+#[doc(alias = "ARQ_Reset")]
+#[track_caller]
+pub fn reset() {
+    kernel::assert_can_block();
+    loop {
+        cancel_all();
+        let is_idle = STATE.with(|s| {
+            if !s.jobs.is_empty() {
+                return false;
+            }
+            s.queue.set_chunk_size(CHUNK_SIZE);
+            s.expansion = None;
+            s.blocks = None;
+            true
+        });
+        if is_idle {
+            return;
+        }
+        // The piece that the hardware moves ends within microseconds.
+        thread::yield_now();
+    }
 }
 
 fn copy_now(direction: Direction, buffer: &DmaBuf, aram: u32) {
@@ -159,8 +195,7 @@ fn measure() -> u32 {
 
 /// Size of the memory in the expansion slot, or zero.
 pub fn expansion_size() -> u32 {
-    init();
-    STATE.with(|s| s.expansion.unwrap_or(0))
+    with_state(|s| s.expansion.unwrap_or(0))
 }
 
 /// Size of all audio memory in bytes.
@@ -272,7 +307,6 @@ impl Transfer {
     }
 
     fn start(self, done: Done) -> Ticket {
-        init();
         self.buffer.flush();
         let transfer = logic::Transfer {
             direction: self.direction,
@@ -280,7 +314,7 @@ impl Transfer {
             aram: self.address,
             len: self.buffer.padded().len() as u32,
         };
-        STATE.with(|s| {
+        with_state(|s| {
             let id = s.queue.push(transfer, self.priority, self.owner);
             s.jobs.push(Job {
                 id,
@@ -440,8 +474,7 @@ pub fn clear(area: Area) {
 }
 
 fn with_blocks<R>(f: impl FnOnce(&mut Stack) -> R) -> R {
-    init();
-    STATE.with(|s| f(s.blocks.as_mut().expect("audio memory is ready")))
+    with_state(|s| f(s.blocks.as_mut().expect("audio memory is ready")))
 }
 
 /// Takes memory, rounded up to 32 bytes. Returns its address, or `None` when not
@@ -573,5 +606,10 @@ mod tests {
         on_interrupt(Irq::DspAram);
         assert_eq!(a.state(), State::Finished);
         assert_eq!(STATE.with(|s| s.jobs.len()), 0);
+
+        set_chunk_size(0x100);
+        reset();
+        assert!(!is_ready());
+        assert_eq!(chunk_size(), CHUNK_SIZE);
     }
 }
