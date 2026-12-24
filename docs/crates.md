@@ -86,7 +86,7 @@ if fs::mount("dvd", volume).is_ok() {
 
 Imports: `ogc::{fs, println}`, `ogc_iso9660::Volume` and the `DiscDrive` of your console.
 
-SD cards (`ogc_sd::SdGecko`, `ogc_sd::SdSlot`) and USB disks (`ogc::usb_storage::UsbStorage`) implement `ogc::disc::Disc`, which reads and writes sectors. There is no FAT driver. For files, write one that implements `ogc::fs::FileSystem`.
+SD cards (`ogc_sd::SdGecko`, `ogc_sd::SdSlot`) and USB disks (`ogc::usb_storage::UsbStorage`) implement `ogc::disc::Disc`, which reads and writes sectors. For the files on them, use [libfat-oxide](https://github.com/homebrew-oxide/libfat-oxide), which mounts FAT volumes for `ogc::fs`.
 
 ## Wii Remotes
 

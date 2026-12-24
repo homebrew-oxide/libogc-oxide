@@ -40,7 +40,7 @@ For people who know libogc. Rust items carry the C name as a documentation alias
 
 ## Missing
 
-There is no FAT file system. libogc has none either: C programs take it from libfat.
+There is no FAT file system. libogc has none either. As C programs take it from libfat, Rust programs take it from [libfat-oxide](https://github.com/homebrew-oxide/libfat-oxide).
 
 | Upstream | What to do |
 |---|---|

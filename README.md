@@ -86,7 +86,7 @@ elf2dol target/powerpc-nintendo-eabi/release/my-app my-app.dol
 
 Open `my-app.dol` in [Dolphin](https://dolphin-emu.org/). [Getting started](docs/getting-started.md#run-on-a-console) covers the consoles.
 
-The library is tested in the Dolphin emulator and has not run on a real console. It has no FAT file system, so it reads SD cards and USB disks [only by sector](docs/differences.md#missing).
+The library is tested in the Dolphin emulator and has not run on a real console. By itself it reads and writes SD cards and USB disks only by sector. [libfat-oxide](https://github.com/homebrew-oxide/libfat-oxide) adds the files on them.
 
 ## Options
 
