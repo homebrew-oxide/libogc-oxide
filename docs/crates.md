@@ -42,8 +42,8 @@ A crate with another license has its own `LICENSE` file in its folder. The other
 wii = ["ogc/wii", "ogc-asnd/wii"]
 
 [dependencies]
-ogc = { path = "../libogc-oxide/crates/ogc" }
-ogc-asnd = { path = "../libogc-oxide/crates/ogc-asnd" }
+ogc = { git = "https://github.com/homebrew-oxide/libogc-oxide" }
+ogc-asnd = { git = "https://github.com/homebrew-oxide/libogc-oxide" }
 ```
 
 | Crate | For the GameCube | For the Wii |

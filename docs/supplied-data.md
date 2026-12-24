@@ -63,7 +63,7 @@ Imports: `ogc::dvd::{self, Unlock}`.
 
 ## DSP programs
 
-`ogc::dsp` runs programs that you bring. `Task::start` and `bootstrap` are `unsafe`, and their documentation states what a program must do. You can assemble your own with `gcdsptool` from the package `gamecube-tools`.
+`ogc::dsp` runs programs that you bring. `Task::start` and `bootstrap` are `unsafe`, and their documentation states what a program must do. You can assemble your own with `gcdsptool` from [gamecube-tools-oxide](https://github.com/homebrew-oxide/gamecube-tools-oxide) (`cargo install --locked --git https://github.com/homebrew-oxide/gamecube-tools-oxide gcdsp`).
 
 libogc also loads a start program of the vendor in `DSP_Init` and `AUDIO_Init`. This library does not.
 

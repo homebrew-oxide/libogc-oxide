@@ -5,24 +5,30 @@ This page takes you from nothing to your own program in the Dolphin emulator and
 ## Install the tools
 
 1. Install [rustup](https://rustup.rs/).
-2. Install the devkitPro package `gamecube-tools`, which has `elf2dol`. See [devkitPro pacman](https://devkitpro.org/wiki/devkitPro_pacman). Add `/opt/devkitpro/tools/bin` to your `PATH`.
+2. Install `elf2dol` from [gamecube-tools-oxide](https://github.com/homebrew-oxide/gamecube-tools-oxide), and for the Wii also `wiiload` from [wiiload-oxide](https://github.com/homebrew-oxide/wiiload-oxide):
+
+   ```sh
+   cargo install --locked --git https://github.com/homebrew-oxide/gamecube-tools-oxide elf2dol
+   cargo install --locked --git https://github.com/homebrew-oxide/wiiload-oxide wiiload
+   ```
+
+   Cargo puts them into `~/.cargo/bin`, which rustup adds to your `PATH`.
 3. Install [Dolphin](https://dolphin-emu.org/).
 
-You do not need devkitPPC. Rust links the program with its own linker.
+You do not need devkitPro. Rust links the program with its own linker.
 
 ## Create the project
 
-Put your project next to the library:
+Make a folder with these files:
 
 ```text
-work/
-  libogc-oxide/        the library
-  my-app/
-    .cargo/config.toml
-    Cargo.toml
-    build.rs
-    rust-toolchain.toml
-    src/main.rs
+my-app/
+  .cargo/config.toml
+  targets/powerpc-nintendo-eabi.json
+  Cargo.toml
+  build.rs
+  rust-toolchain.toml
+  src/main.rs
 ```
 
 `my-app/Cargo.toml`:
@@ -38,7 +44,7 @@ edition = "2024"
 wii = ["ogc/wii"]
 
 [dependencies]
-ogc = { path = "../libogc-oxide/crates/ogc" }
+ogc = { git = "https://github.com/homebrew-oxide/libogc-oxide" }
 
 [profile.dev]
 panic = "abort"
@@ -49,6 +55,8 @@ opt-level = "s"
 lto = "fat"
 codegen-units = 1
 ```
+
+Cargo records the commit of the library in `Cargo.lock`. `cargo update` takes a newer one.
 
 `my-app/build.rs` selects the memory layout of the console:
 
@@ -63,14 +71,34 @@ fn main() {
 }
 ```
 
-`my-app/.cargo/config.toml` uses the target description of the library:
+Rust has no built-in target for these consoles. `my-app/targets/powerpc-nintendo-eabi.json` describes it, as the [file of the library](../targets/powerpc-nintendo-eabi.json) does:
+
+```json
+{
+  "arch": "powerpc",
+  "data-layout": "E-m:e-p:32:32-Fn32-i64:64-n32",
+  "target-endian": "big",
+  "target-pointer-width": 32,
+  "max-atomic-width": 32,
+  "llvm-target": "powerpc-unknown-eabi",
+  "cpu": "750",
+  "os": "none",
+  "linker-flavor": "ld.lld",
+  "linker": "rust-lld",
+  "panic-strategy": "abort",
+  "relocation-model": "static",
+  "executables": true
+}
+```
+
+`my-app/.cargo/config.toml` uses that file:
 
 ```toml
 [alias]
-build-ppc = "build -Zjson-target-spec --target ../libogc-oxide/targets/powerpc-nintendo-eabi.json -Zbuild-std=core,alloc -Zbuild-std-features=compiler-builtins-mem"
+build-ppc = "build -Zjson-target-spec --target targets/powerpc-nintendo-eabi.json -Zbuild-std=core,alloc -Zbuild-std-features=compiler-builtins-mem"
 ```
 
-`my-app/rust-toolchain.toml` has to match the one of the library:
+`my-app/rust-toolchain.toml` names the nightly toolchain that the library is tested with:
 
 ```toml
 [toolchain]
@@ -118,7 +146,11 @@ START is the button of a GameCube controller in port 1, on both consoles. [Wii R
 
 You need a console that starts homebrew.
 
-- **Wii:** [wii.hacks.guide](https://wii.hacks.guide/) explains how to install the Homebrew Channel. Copy the file to the SD card as `apps/my-app/boot.dol`.
+- **Wii:** [wii.hacks.guide](https://wii.hacks.guide/) explains how to install the Homebrew Channel. Copy the file to the SD card as `apps/my-app/boot.dol`, or send it over the network. The Homebrew Channel shows the address of the console:
+
+  ```sh
+  WIILOAD=tcp:192.168.0.30 wiiload my-app.dol
+  ```
 - **GameCube:** use a loader such as [Swiss](https://github.com/emukidid/swiss-gc) and start the `.dol` from it.
 
 The program goes back to the loader when `main` returns.
@@ -132,7 +164,12 @@ The program goes back to the loader when `main` returns.
 
 ## More examples
 
-The examples are built in the library folder:
+The examples are built in the folder of the library:
+
+```sh
+git clone https://github.com/homebrew-oxide/libogc-oxide
+cd libogc-oxide
+```
 
 | Example | Shows |
 |---|---|

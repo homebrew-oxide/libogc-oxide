@@ -29,9 +29,19 @@ The library is `no_std`. The Rust standard library is not available. [The crates
 You need:
 
 - [rustup](https://rustup.rs/). It reads `rust-toolchain.toml` and installs the nightly toolchain that the project names.
-- `elf2dol` from the devkitPro package `gamecube-tools`. The devkitPPC compiler is not needed.
+- `elf2dol` from [gamecube-tools-oxide](https://github.com/homebrew-oxide/gamecube-tools-oxide). devkitPro and its compiler are not needed.
 
-The crates are not on crates.io. Dependencies are paths, so put [libogc-oxide](https://github.com/homebrew-oxide/libogc-oxide) in the same folder as your project.
+```sh
+# elf2dol, into ~/.cargo/bin
+cargo install --locked --git https://github.com/homebrew-oxide/gamecube-tools-oxide elf2dol
+```
+
+The crates are not on crates.io. A program takes the library from GitHub:
+
+```toml
+[dependencies]
+ogc = { git = "https://github.com/homebrew-oxide/libogc-oxide" }
+```
 
 ## Quick start
 
