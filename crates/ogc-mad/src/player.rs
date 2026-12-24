@@ -63,6 +63,9 @@ pub struct Player {
 impl Player {
     /// Plays what `read` puts into its buffer. It returns the number of bytes, and 0
     /// at the end. `filter` can change each frame before it turns into sound.
+    ///
+    /// The sound starts at full volume. To start with another one, pause `ogc_asnd`
+    /// until [`set_volume`](Self::set_volume) is done.
     #[doc(alias = "MP3Player_PlayFile")]
     pub fn play(
         voice: Voice,
