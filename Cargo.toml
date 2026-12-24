@@ -30,7 +30,7 @@ members = [
 version = "0.1.0"
 edition = "2024"
 license = "Zlib"
-repository = "https://github.com/DevYukine/libogc-oxide"
+repository = "https://github.com/homebrew-oxide/libogc-oxide"
 
 [workspace.dependencies]
 bitflags = "2"

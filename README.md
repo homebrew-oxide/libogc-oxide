@@ -31,7 +31,7 @@ You need:
 - [rustup](https://rustup.rs/). It reads `rust-toolchain.toml` and installs the nightly toolchain that the project names.
 - `elf2dol` from the devkitPro package `gamecube-tools`. The devkitPPC compiler is not needed.
 
-The crates are not on crates.io. Dependencies are paths, so put [libogc-oxide](https://github.com/DevYukine/libogc-oxide) in the same folder as your project.
+The crates are not on crates.io. Dependencies are paths, so put [libogc-oxide](https://github.com/homebrew-oxide/libogc-oxide) in the same folder as your project.
 
 ## Quick start
 
