@@ -661,6 +661,21 @@ fn guests_stay_until_the_next_search() {
 }
 
 #[test]
+fn a_console_that_turns_off_forgets_guests_only() {
+    let mut world = World::ready(settings());
+    world.add(1, REMOTE, Device::default());
+    world.wpad.search().unwrap();
+    world.event(0x18, &[&address(1).0[..], &[7; 16]].concat());
+    world.run();
+    let registered = settings().devices.registered_count;
+    world.wpad.clear_active_list();
+    let devices = world.wpad.changed_devices().unwrap();
+    assert_eq!(devices.active, [PadDevice::default(); 4]);
+    assert_eq!(devices.registered_count, registered);
+    assert_eq!(world.wpad.shut_down().unwrap(), PadGuests::default());
+}
+
+#[test]
 fn holding_the_sync_button_forgets_all_pads() {
     let mut world = World::paired(Device::default());
     world.wpad.changed_devices();

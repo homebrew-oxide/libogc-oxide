@@ -66,6 +66,16 @@ pub fn remove_reset_function(function: ResetFunction) {
     });
 }
 
+#[cfg(feature = "wii")]
+static IS_POWERING_OFF: AtomicBool = AtomicBool::new(false);
+
+/// Tells a [`ResetFunction`] whether the Wii turns off. Otherwise another program
+/// follows.
+#[cfg(feature = "wii")]
+pub fn is_powering_off() -> bool {
+    IS_POWERING_OFF.load(Relaxed)
+}
+
 #[doc(alias = "__call_resetfuncs")]
 #[cfg_attr(not(target_arch = "powerpc"), allow(dead_code))]
 fn call_reset_functions(last: bool) -> bool {
@@ -351,6 +361,8 @@ mod reset {
         use crate::{stm, wiilaunch};
 
         crate::dsp::shut_down();
+        let turns_off = matches!(reset, Reset::PowerOff | Reset::Standby | Reset::Idle);
+        IS_POWERING_OFF.store(turns_off, Relaxed);
         finish_devices();
         let idle = || {
             if let Ok(mode) = conf::idle_led_mode() {

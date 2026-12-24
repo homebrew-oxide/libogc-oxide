@@ -35,7 +35,8 @@ static RUNNING: Mutex<Option<Arc<Shared>>> = Mutex::new(None);
 /// The pads of the console, which a thread takes care of. The sensor bar is on
 /// meanwhile.
 ///
-/// Dropping the value turns all pads off, and so does the end of the program.
+/// Dropping the value turns all pads off, and so does the end of the program. When
+/// the console turns off as well, it also forgets the guests.
 pub struct Pads(Arc<Shared>);
 
 impl Pads {
@@ -63,6 +64,7 @@ impl Pads {
         });
         *shared.thread.lock() = Some(thread);
         *RUNNING.lock() = Some(shared.clone());
+        system::remove_reset_function(on_reset);
         system::on_reset(127, on_reset);
         Ok(Pads(shared))
     }
@@ -78,7 +80,6 @@ impl Pads {
     }
 
     fn stop(&self) -> Result<(), Error> {
-        system::remove_reset_function(on_reset);
         RUNNING.lock().take();
         self.0.stop()
     }
@@ -116,19 +117,38 @@ fn on_reset(last: bool) -> bool {
     if last {
         return true;
     }
-    let Some(shared) = RUNNING.lock().take() else {
-        return true;
-    };
-    // The program may end while it holds the guard itself.
+    if let Some(shared) = RUNNING.lock().take()
+        && wait_for_guard(&shared.wpad)
+    {
+        let _ = shared.stop();
+    }
+    if system::is_powering_off() {
+        let _ = forget_connections();
+    }
+    true
+}
+
+/// Returns whether the pads are free. The program may end while it holds the guard
+/// itself.
+fn wait_for_guard(wpad: &Mutex<Wpad<Controller>>) -> bool {
     let start = time::ticks();
-    while shared.wpad.try_lock().is_none() {
+    while wpad.try_lock().is_none() {
         if time::between(start, time::ticks()) >= RESET_TIMEOUT {
-            return true;
+            return false;
         }
         thread::sleep(Duration::from_millis(1));
     }
-    let _ = shared.stop();
     true
+}
+
+/// Forgets which pads were connected and all guests. The next program after the
+/// console was off starts without them, also when the pads stopped earlier.
+fn forget_connections() -> ipc::Result<()> {
+    let mut devices = conf::pad_devices()?;
+    devices.active = Default::default();
+    conf::set_pad_devices(&devices)?;
+    conf::set_pad_guests(&Default::default())?;
+    conf::save()
 }
 
 /// Tells the console about the end of a connection. A remote that is turned off
